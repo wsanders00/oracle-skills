@@ -142,6 +142,7 @@ above.
   - `last-known`
   - `offline`
   - `telemetry-template`
+- See [references/cli-workflows.md](references/cli-workflows.md#offline-evidence-and-telemetry-templates) for `offline` coverage scope and exit codes, future timestamp handling, and telemetry metric parsing.
 - Reuse [templates/model.temperature-sensor.template.json](templates/model.temperature-sensor.template.json), [templates/adapter.default.template.json](templates/adapter.default.template.json), [templates/instance.template.json](templates/instance.template.json), and [templates/publish-curl.template.sh](templates/publish-curl.template.sh) as neutral starting points.
 - Use [references/platform-surface.md](references/platform-surface.md) to explain how domains, domain groups, models, adapters, twins, relationships, work requests, raw commands, and data access fit together.
 - Use [references/resilience-guidance.md](references/resilience-guidance.md) to keep operator responses bounded, active-resource focused, and explicit about final-state evidence.

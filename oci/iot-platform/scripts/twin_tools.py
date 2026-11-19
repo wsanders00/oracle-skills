@@ -122,11 +122,14 @@ def parse_time(value: Any) -> Optional[datetime]:
     normalized = value.strip().replace("Z", "+00:00")
     try:
         dt = datetime.fromisoformat(normalized)
-    except ValueError:
+    except (ValueError, OverflowError):
         return None
     if dt.tzinfo is None:
         return dt.replace(tzinfo=timezone.utc)
-    return dt.astimezone(timezone.utc)
+    try:
+        return dt.astimezone(timezone.utc)
+    except (ValueError, OverflowError):
+        return None
 
 
 def cmd_last_known(args: argparse.Namespace) -> int:
@@ -173,13 +176,30 @@ def cmd_offline(args: argparse.Namespace) -> int:
         raise SystemExit("--threshold-minutes must be a finite non-negative number")
     threshold_seconds = args.threshold_minutes * 60.0
     latest_by_device: Dict[str, datetime] = {}
+    records_total = 0
+    records_evaluated = 0
+    records_skipped = 0
+    future_records = 0
 
     for record in iter_records(payload):
+        records_total += 1
         device_id = get_key_path(record, args.device_key)
         last_seen_raw = get_key_path(record, args.timestamp_key)
         last_seen = parse_time(last_seen_raw)
-        if device_id is None or last_seen is None:
+        usable_device_id = (
+            isinstance(device_id, str) and bool(device_id.strip())
+        ) or (
+            not isinstance(device_id, bool)
+            and isinstance(device_id, (int, float))
+            and (isinstance(device_id, int) or math.isfinite(device_id))
+        )
+        is_future = last_seen is not None and last_seen > now
+        if not usable_device_id or last_seen is None or is_future:
+            records_skipped += 1
+            if is_future:
+                future_records += 1
             continue
+        records_evaluated += 1
         device_key = str(device_id)
         existing = latest_by_device.get(device_key)
         if existing is None or last_seen > existing:
@@ -197,14 +217,29 @@ def cmd_offline(args: argparse.Namespace) -> int:
                 }
             )
 
+    devices_evaluated = len(latest_by_device)
+    coverage_status = (
+        "unknown" if devices_evaluated == 0
+        else "partial" if records_skipped
+        else "complete"
+    )
     result = {
         "evaluated_at": now.isoformat(),
         "threshold_minutes": args.threshold_minutes,
         "offline_count": len(offline_devices),
         "offline_devices": offline_devices,
+        "coverage": {
+            "scope": "recognized_records",
+            "status": coverage_status,
+            "records_total": records_total,
+            "records_evaluated": records_evaluated,
+            "records_skipped": records_skipped,
+            "future_records": future_records,
+            "devices_evaluated": devices_evaluated,
+        },
     }
     print(json.dumps(result, indent=2))
-    return 0
+    return 0 if coverage_status == "complete" else 2
 
 
 def parse_metric(items: List[str]) -> Dict[str, Any]:
@@ -218,12 +253,15 @@ def parse_metric(items: List[str]) -> Dict[str, Any]:
         if not key:
             raise SystemExit("Metric key cannot be empty.")
         try:
-            if "." in raw:
-                value: Any = float(raw)
-            else:
-                value = int(raw)
+            value: Any = int(raw)
         except ValueError:
-            value = raw
+            try:
+                value = float(raw)
+            except ValueError:
+                value = raw
+            else:
+                if not math.isfinite(value):
+                    raise SystemExit(f"Metric '{key}' must be finite.")
         metrics[key] = value
     return metrics
 
@@ -235,7 +273,10 @@ def cmd_telemetry_template(args: argparse.Namespace) -> int:
         "observedAt": datetime.now(timezone.utc).isoformat(),
         "metrics": parse_metric(args.metric),
     }
-    rendered = json.dumps(payload, indent=2)
+    try:
+        rendered = json.dumps(payload, indent=2, allow_nan=False)
+    except ValueError as exc:
+        raise SystemExit(f"Unable to serialize telemetry JSON: {exc}")
     if args.output:
         out_path = Path(args.output)
         out_path.write_text(rendered + "\n", encoding="utf-8")

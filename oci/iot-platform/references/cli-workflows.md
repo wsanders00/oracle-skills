@@ -286,6 +286,35 @@ blank filter is rejected before the input file is read.
 
 If the content response has metadata but no current values, treat that as incomplete evidence and check publish/rejected-data paths before claiming the twin is healthy.
 
+### Offline evidence and telemetry templates
+
+`offline` reports `coverage` for `recognized_records`: records yielded by the
+helper's existing envelope convention. It ignores scalar array entries and
+empty objects, which are outside this count; a complete result does not prove
+the supplied JSON or fleet is complete. The coverage counts partition yielded
+records into evaluated and skipped observations. `future_records` is a subset
+of skipped records. Future timestamps later than `--now` are skipped (equality
+is valid), so they cannot replace usable history. A device with mixed usable
+and skipped observations is classified from usable history, while coverage is
+partial and does not establish its current health.
+
+Usable identifiers are nonblank strings or finite JSON numbers; booleans,
+nulls, containers, and blank strings are skipped. `devices_evaluated` counts
+distinct identifiers with usable observations. `complete` means at least one
+device was evaluated and no recognized record was skipped; `partial` means
+some devices were evaluated but at least one record was skipped; `unknown`
+means no device could be evaluated.
+
+Exit status is 0 only for complete recognized-record coverage. Skipped records
+or no evaluable devices return 2, with JSON still written; `offline_count`
+counts classified offline devices and does not count unknown devices. Scripts
+that consume `offline` should handle status 2 as incomplete/unknown evidence.
+
+For `telemetry-template`, metric values parse as integers first and then finite
+floating-point numbers, including exponent notation such as `1e3` and `1.0e3`.
+Other values remain text. Non-finite numeric values are rejected before output
+is written, and generated payloads use strict JSON.
+
 ## Resource Create Completion
 
 Model, adapter, instance, and relationship creates return resources. Capture the

@@ -384,6 +384,11 @@ print("2026-10-01T12:34:56")
         data = json.loads(result.stdout)
         self._assert_condition(result.returncode == 0, "offline_succeeds")
         self._assert_condition(data["offline_count"] == 1 and data["offline_devices"][0]["device_id"] == "boundary", "offline_threshold_boundary_and_latest")
+        self.assertEqual(data["coverage"], {
+            "scope": "recognized_records", "status": "complete", "records_total": 3,
+            "records_evaluated": 3, "records_skipped": 0, "future_records": 0,
+            "devices_evaluated": 2,
+        })
 
     def test_offline_threshold_above_boundary_keeps_device_online(self):
         path = self._json_input("offline-boundary.json", [{"deviceId": "d", "lastSeen": "2026-10-01T11:30:00Z"}])
@@ -410,11 +415,66 @@ print("2026-10-01T12:34:56")
         result = self._run([sys.executable, str(TWIN), "offline", "--input", path, "--threshold-minutes", "inf", "--now", "2026-10-01T12:00:00Z"])
         self._assert_condition(result.returncode != 0, "offline_infinite_threshold_fails")
 
+    def test_offline_coverage_scope_and_statuses(self):
+        valid = {"deviceId": "healthy", "lastSeen": "2026-10-01T12:00:00Z"}
+        cases = (
+            ([valid], 0, "complete", 1, 1, 0, 0, 1),
+            ([{"deviceId": "missing-time"}], 2, "unknown", 1, 0, 1, 0, 0),
+            ([{"deviceId": "bad-time", "lastSeen": "bad"}], 2, "unknown", 1, 0, 1, 0, 0),
+            ([], 2, "unknown", 0, 0, 0, 0, 0),
+            ([valid, {"deviceId": "bad-time", "lastSeen": "bad"}], 2, "partial", 2, 1, 1, 0, 1),
+            ([{"deviceId": "future", "lastSeen": "2026-10-01T12:00:01Z"}], 2, "unknown", 1, 0, 1, 1, 0),
+            ([valid, {"deviceId": "healthy", "lastSeen": "2026-10-01T12:00:01Z"}], 2, "partial", 2, 1, 1, 1, 1),
+            ([{"deviceId": True, "lastSeen": "2026-10-01T12:00:01Z"}], 2, "unknown", 1, 0, 1, 1, 0),
+            ([valid, valid], 0, "complete", 2, 2, 0, 0, 1),
+            ([{"deviceId": value, "lastSeen": "2026-10-01T12:00:00Z"}
+              for value in (None, True, [], {}, " ")],
+             2, "unknown", 5, 0, 5, 0, 0),
+            ([{"deviceId": 7, "lastSeen": "2026-10-01T12:00:00Z"}], 0, "complete", 1, 1, 0, 0, 1),
+            ([{"deviceId": "edge", "lastSeen": "0001-01-01T00:00:00+23:59"}], 2, "unknown", 1, 0, 1, 0, 0),
+        )
+        for index, (records, exit_code, status, total, evaluated, skipped, future, devices) in enumerate(cases):
+            with self.subTest(index=index):
+                path = self._json_input(f"offline-coverage-{index}.json", records)
+                result = self._run([sys.executable, str(TWIN), "offline", "--input", path,
+                                    "--threshold-minutes", "30", "--now", "2026-10-01T12:00:00Z"])
+                self.assertEqual(result.returncode, exit_code, result.stderr)
+                data = json.loads(result.stdout)
+                self.assertEqual(data["coverage"], {
+                    "scope": "recognized_records", "status": status,
+                    "records_total": total, "records_evaluated": evaluated,
+                    "records_skipped": skipped, "future_records": future,
+                    "devices_evaluated": devices,
+                })
+
+    def test_offline_ignored_entries_are_outside_recognized_scope(self):
+        path = self._json_input("offline-ignored.json", [
+            {"deviceId": "valid", "lastSeen": "2026-10-01T12:00:00Z"}, {}, None, "invalid", 42,
+        ])
+        result = self._run([sys.executable, str(TWIN), "offline", "--input", path,
+                            "--threshold-minutes", "30", "--now", "2026-10-01T12:00:00Z"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["coverage"], {
+            "scope": "recognized_records", "status": "complete", "records_total": 1,
+            "records_evaluated": 1, "records_skipped": 0, "future_records": 0,
+            "devices_evaluated": 1,
+        })
+
+    def test_offline_only_ignored_entries_have_unknown_coverage(self):
+        path = self._json_input("offline-only-ignored.json", [{}, None, "invalid", 42])
+        result = self._run([sys.executable, str(TWIN), "offline", "--input", path,
+                            "--threshold-minutes", "30", "--now", "2026-10-01T12:00:00Z"])
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["coverage"]["status"], "unknown")
+
     def test_telemetry_metric_parsing_and_output_file(self):
         out = self.root / "telemetry.json"
-        result = self._run([sys.executable, str(TWIN), "telemetry-template", "--device-id", "synthetic-device", "--twin-id", "synthetic-twin", "--metric", "integer=7", "--metric", "decimal=2.5", "--metric", "label=warm", "--output", str(out)])
-        data = json.loads(out.read_text(encoding="utf-8"))
-        self._assert_condition(result.returncode == 0 and data["metrics"] == {"integer": 7, "decimal": 2.5, "label": "warm"}, "telemetry_parses_metric_types")
+        result = self._run([sys.executable, str(TWIN), "telemetry-template", "--device-id", "synthetic-device", "--twin-id", "synthetic-twin", "--metric", "integer=7", "--metric", "decimal=2.5", "--metric", "label=warm", "--metric", "exponent=1e3", "--metric", "decimal_exponent=1.0e3", "--metric", "negative_exponent=2e-3", "--output", str(out)])
+        data = strict_json(out.read_text(encoding="utf-8"))
+        self._assert_condition(result.returncode == 0 and data["metrics"] == {
+            "integer": 7, "decimal": 2.5, "label": "warm", "exponent": 1000.0,
+            "decimal_exponent": 1000.0, "negative_exponent": 0.002,
+        }, "telemetry_parses_metric_types")
         self._assert_condition(data["deviceId"] == "synthetic-device" and data["digitalTwinId"] == "synthetic-twin", "telemetry_required_identifiers")
         self._assert_condition(parse_utc(data["observedAt"]) is not None, "telemetry_timestamp_is_utc")
 
@@ -425,6 +485,29 @@ print("2026-10-01T12:34:56")
     def test_telemetry_malformed_metric_fails(self):
         result = self._run([sys.executable, str(TWIN), "telemetry-template", "--device-id", "synthetic-device", "--twin-id", "synthetic-twin", "--metric", "missing-separator"])
         self._assert_condition(result.returncode != 0, "telemetry_malformed_metric_fails")
+
+    def test_telemetry_rejects_nonfinite_without_writing_output(self):
+        for index, metric in enumerate(("overflow=1e999", "temperature=1.0e309", "nan=NaN", "infinity=Infinity", "negative_infinity=-inf")):
+            with self.subTest(metric=metric):
+                out = self.root / f"invalid-telemetry-{index}.json"
+                out.write_text("preserve this", encoding="utf-8")
+                result = self._run([sys.executable, str(TWIN), "telemetry-template", "--device-id", "d",
+                                    "--twin-id", "t", "--metric", metric, "--output", str(out)])
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, "")
+                self.assertEqual(out.read_text(encoding="utf-8"), "preserve this")
+        absent = self.root / "absent-telemetry.json"
+        result = self._run([sys.executable, str(TWIN), "telemetry-template", "--device-id", "d",
+                            "--twin-id", "t", "--metric", "bad=1e999", "--output", str(absent)])
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "")
+        self.assertFalse(absent.exists())
+
+    def test_telemetry_stdout_is_strict_json(self):
+        result = self._run([sys.executable, str(TWIN), "telemetry-template", "--device-id", "d", "--twin-id", "t",
+                            "--metric", "integer=9007199254740993", "--metric", "label=plain text"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(strict_json(result.stdout)["metrics"], {"integer": 9007199254740993, "label": "plain text"})
 
     def test_publish_default_reference_path_and_required_values(self):
         env = {"DEVICE_USER": "synthetic-user", "DEVICE_SECRET": "synthetic-secret", "DOMAIN_SHORT_ID": "synthetic-domain", "OCI_REGION": "us-test-1"}
@@ -639,6 +722,12 @@ def parse_utc(value):
     except (AttributeError, ValueError):
         return None
     return parsed.astimezone(timezone.utc) if parsed.tzinfo else None
+
+
+def strict_json(value):
+    def reject_constant(constant):
+        raise ValueError(f"Non-standard JSON constant: {constant}")
+    return json.loads(value, parse_constant=reject_constant)
 
 
 if __name__ == "__main__":
