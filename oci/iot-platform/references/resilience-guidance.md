@@ -101,6 +101,13 @@ oci "${OCI_CLI_GLOBAL_ARGS[@]}" iot --region <oci_region> digital-twin-instance 
   --output json
 ```
 
+An indirect twin’s `gateways` field lists the OCIDs of its configured gateways.
+To identify which gateway forwarded a particular report, use evidence that links
+the two, such as a forwarding log or ingress trace that names the gateway and
+contains the report’s message ID. If only topology and twin telemetry are available, list
+the configured gateways and say “The forwarding gateway for this report is
+unknown.” This applies even when the twin has a single configured gateway.
+
 When creating an indirect twin, pass a gateway list only after confirming the gateway twin is `ACTIVE` and has `connectivityType` of `GATEWAY`:
 
 ```bash
