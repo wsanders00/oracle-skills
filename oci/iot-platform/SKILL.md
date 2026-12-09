@@ -55,7 +55,7 @@ data access, create a tunnel, or launch SQLcl or MCP.
 4. Use [references/cli-workflows.md](references/cli-workflows.md) for control-plane actions:
    - domains and domain groups
    - digital twin models
-   - adapters
+   - adapters, including [which gateway uses an adapter and its latest reading](references/cli-workflows.md#which-gateway-uses-this-adapter-and-what-was-its-latest-reading)
    - instances
    - relationships
    - work requests

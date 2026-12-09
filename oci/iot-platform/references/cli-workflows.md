@@ -286,6 +286,88 @@ blank filter is rejected before the input file is read.
 
 If the content response has metadata but no current values, treat that as incomplete evidence and check publish/rejected-data paths before claiming the twin is healthy.
 
+### Which gateway uses this adapter and what was its latest reading?
+
+“In this IoT domain, which gateway twin uses the `line-gateway-adapter`, and
+what was its latest reading? Show me how you know.”
+
+Use the operator's selected `IOT_DOMAIN_ID`, its `OCI_REGION`, and the Bash
+signer options above. First, list adapters with that display name. Check the
+exact name and domain in `data.items` and keep the distinct adapter IDs.
+
+```bash
+PAGE=()
+oci "${OCI_CLI_GLOBAL_ARGS[@]}" --region "$OCI_REGION" iot digital-twin-adapter list \
+  --iot-domain-id "$IOT_DOMAIN_ID" --display-name line-gateway-adapter \
+  "${PAGE[@]}" --output json
+```
+
+Each list call requests one service page. Start each scan with `PAGE=()`.
+When the response has
+an `opc-next-page`, set `PAGE=(--page '<returned_token>')` and rerun the same
+list command. Keep matches and the number of rows inspected across responses.
+Finish when a successful response has no next token. If a read fails, a token
+repeats, an empty page has a next token, or the scan reaches its allowed limit,
+report the matches so far, rows inspected, and reason for stopping.
+
+If several exact-name adapters appear, show their IDs and lifecycle states and
+ask which ID to use. Proceed with a single name match only after the adapter
+scan finishes. If it finishes with zero matches, report that for this domain.
+
+Set `ADAPTER_ID` to the resolved ID. List gateway twins in the same domain
+and compare each row's `digital-twin-adapter-id` with it. The instance list
+has no adapter-ID filter. This read uses `jq` to retain both the matching
+rows and the continuation token, even when a response has zero matches.
+
+```bash
+ADAPTER_ID='<resolved_adapter_ocid>'
+PAGE=()
+set -o pipefail
+oci "${OCI_CLI_GLOBAL_ARGS[@]}" --region "$OCI_REGION" iot digital-twin-instance list \
+  --iot-domain-id "$IOT_DOMAIN_ID" --connectivity-type GATEWAY \
+  "${PAGE[@]}" --output json |
+  jq --arg id "$ADAPTER_ID" '{
+    inspected: (.data.items | length), next: ."opc-next-page",
+    matches: [.data.items[] | select(."digital-twin-adapter-id" == $id) |
+      {id, "display-name", "digital-twin-adapter-id", "connectivity-type"}]
+  }'
+```
+
+For this projection, use `next` as the continuation token. A similar twin
+name or shared model proves no adapter association. Say “only one gateway”
+only if the complete scan found one distinct matching twin ID. If several
+match, show them and ask which reading the operator wants. If none match,
+give the scan coverage and stop.
+
+Read current content using the ID from the matching **instance** row:
+
+```bash
+TWIN_ID='<matched_gateway_twin_ocid>'
+oci "${OCI_CLI_GLOBAL_ARGS[@]}" --region "$OCI_REGION" iot digital-twin-instance get-content \
+  --digital-twin-instance-id "$TWIN_ID" --should-include-metadata true --output json
+```
+
+The content keys depend on the model. For example, suppose the returned
+`data.sample` is `{"temperatureC":23.5,"observedAt":"2026-04-22T12:00:00Z"}`,
+where this modeled sample pairs the measurement with its device observation
+time. An answer using those illustrative results would be:
+
+> In `<domain_ocid>`, `line-gateway-adapter` resolved to `<adapter_ocid>`.
+> I checked all 12 gateway twins. Only `line-gateway-01` (`<twin_ocid>`)
+> had `digital-twin-adapter-id` equal to `<adapter_ocid>`. OCI CLI
+> `digital-twin-instance get-content` for `<twin_ocid>` returned
+> `sample.temperatureC = 23.5`, observed at `2026-04-22T12:00:00Z`
+> (`sample.observedAt`).
+
+Use the actual property, value and associated observation time. If multiple
+properties have different observation times, identify the latest by those
+times. If a value has no observation time, give the value and say its
+observation time is unknown. Query time and twin-level last-heard time cannot
+date an individual reading. If a successful read returns no observations
+(including metadata alone), say “Latest value and observation time are unknown from this source.”
+If the reader is unavailable or fails, name the reader and
+the failure, and retain the adapter and twin evidence already established.
+
 ### Offline evidence and telemetry templates
 
 `offline` reports `coverage` for `recognized_records`: records yielded by the
