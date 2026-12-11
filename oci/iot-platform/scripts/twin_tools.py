@@ -81,7 +81,7 @@ def iter_records(payload: Any) -> Iterable[Dict[str, Any]]:
             yield from iter_records(item)
     elif isinstance(payload, dict):
         # An envelope contains supported containers plus optional, typed ORDS/
-        # OCI paging fields. Other siblings (or wrong types) make a real record,
+        # OCI response metadata. Other siblings (or wrong types) make a real record,
         # preserving application data/items/records fields without schema guesses.
         # A record exactly matching this wrapper shape is inherently ambiguous
         # and follows the envelope convention; arbitrary envelopes are not inferred.
@@ -95,7 +95,10 @@ def iter_records(payload: Any) -> Iterable[Dict[str, Any]]:
                 and (value is None or isinstance(value, str)))
             for key, value in payload.items()
         )
-        if is_envelope:
+        is_oci_content = (payload.keys() == {"data", "etag"}
+                          and isinstance(payload["data"], (dict, list))
+                          and isinstance(payload["etag"], str))
+        if is_envelope or is_oci_content:
             for key, value in payload.items():
                 if key in containers:
                     yield from iter_records(value)

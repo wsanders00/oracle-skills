@@ -354,14 +354,18 @@ print("2026-10-01T12:34:56")
         self._assert_condition(data["latest_timestamp"] == "2026-10-01T12:00:00+00:00", "last_known_unwrapped_records_nested_timestamp")
 
     def test_last_known_oci_object_wrapper_with_metadata_timestamp(self):
-        path = self._json_input("oci-object-wrapper.json", {"data": {
-            "deviceId": "synthetic-device",
-            "_metadata": {"timeLastHeard": "2026-10-01T12:34:56Z"},
-        }})
-        result = self._run([sys.executable, str(TWIN), "last-known", "--input", path, "--device-key", "deviceId", "--device-id", "synthetic-device", "--timestamp-key", "_metadata.timeLastHeard"])
-        data = json.loads(result.stdout)
-        self._assert_condition(result.returncode == 0 and data["record"]["deviceId"] == "synthetic-device", "last_known_oci_object_wrapper_filter")
-        self._assert_condition(data["latest_timestamp"] == "2026-10-01T12:34:56+00:00", "last_known_oci_object_wrapper_timestamp")
+        record = {"deviceId": "synthetic-device",
+                  "_metadata": {"timeLastHeard": "2026-10-01T12:34:56Z"}}
+        for metadata in ({}, {"etag": "sample-tag"}):
+            with self.subTest(metadata=metadata):
+                path = self._json_input("oci-object-wrapper.json", {"data": record, **metadata})
+                result = self._run([sys.executable, str(TWIN), "last-known", "--input", path,
+                                    "--device-key", "deviceId", "--device-id", "synthetic-device",
+                                    "--timestamp-key", "_metadata.timeLastHeard"])
+                self.assertEqual(result.returncode, 0, result.stderr)
+                data = json.loads(result.stdout)
+                self.assertEqual(data["record"], record)
+                self.assertEqual(data["latest_timestamp"], "2026-10-01T12:34:56+00:00")
 
     def test_last_known_no_timestamp_is_nonzero(self):
         path = self._json_input("empty.json", {"data": [{"timestamp": "invalid"}]})
