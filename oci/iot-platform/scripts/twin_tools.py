@@ -4,9 +4,11 @@
 import argparse
 import json
 import math
-from datetime import datetime, timezone
+import re
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal, ROUND_FLOOR, localcontext
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 
 def parse_args() -> argparse.Namespace:
@@ -135,22 +137,63 @@ def parse_time(value: Any) -> Optional[datetime]:
         return None
 
 
+# Keep the date and whole-second fields in a form fromisoformat can validate.
+_ISO_CLOCK = re.compile(
+    r"(?P<clock>(?:\d{4}-?\d{2}-?\d{2}|\d{4}-?W\d{2}(?:-?\d)?).[\d:]+)"
+    r"(?:[.,](?P<fraction>\d+))?"
+    r"(?:(?P<offset>[+-][\d:]+)(?:[.,](?P<offset_fraction>\d+))?|Z)?",
+    re.ASCII | re.DOTALL,
+)
+
+
+def observation_instant(value: Any) -> Optional[Tuple[datetime, str]]:
+    utc = parse_time(value)
+    if utc is None:
+        return None
+    match = _ISO_CLOCK.fullmatch(value.strip())
+    if match is None:
+        return utc, ""
+
+    digits = match["fraction"] or ""
+    offset_digits = match["offset_fraction"]
+    if offset_digits:
+        # Apply both fractions to the whole UTC second before rounding to
+        # datetime's microseconds. An offset can carry into an adjacent second.
+        base = parse_time(match["clock"] + match["offset"])
+        if base is None:
+            return None
+        with localcontext() as ctx:
+            ctx.prec = max(len(digits), len(offset_digits)) + 2
+            clock_fraction = Decimal("0." + (digits or "0"))
+            offset_fraction = Decimal(match["offset"][0] + "0." + offset_digits)
+            fraction = clock_fraction - offset_fraction
+            carry = int(fraction.to_integral_value(rounding=ROUND_FLOOR))
+            digits = format(fraction - carry, "f").partition(".")[2]
+        try:
+            utc = (base + timedelta(seconds=carry)).replace(microsecond=int(digits[:6].ljust(6, "0")))
+        except OverflowError:
+            return None
+
+    # At equal UTC microseconds, canonical decimal tails sort lexically.
+    return utc, digits[6:].rstrip("0")
+
+
 def cmd_last_known(args: argparse.Namespace) -> int:
     payload = load_json(args.input)
     latest: Optional[Dict[str, Any]] = None
-    latest_dt: Optional[datetime] = None
+    latest_instant: Optional[Tuple[datetime, str]] = None
     for record in iter_records(payload):
         if args.device_key and args.device_id:
             if str(get_key_path(record, args.device_key)) != args.device_id:
                 continue
-        dt = parse_time(get_key_path(record, args.timestamp_key))
-        if dt is None:
+        instant = observation_instant(get_key_path(record, args.timestamp_key))
+        if instant is None:
             continue
-        if latest_dt is None or dt > latest_dt:
-            latest_dt = dt
+        if latest_instant is None or instant > latest_instant:
+            latest_instant = instant
             latest = record
 
-    if latest is None:
+    if latest_instant is None:
         print(
             json.dumps(
                 {"error": "No record matched filter or timestamp was unparsable"},
@@ -159,8 +202,13 @@ def cmd_last_known(args: argparse.Namespace) -> int:
         )
         return 1
 
+    utc, tail = latest_instant
+    timestamp = utc.isoformat()
+    if tail:
+        clock = utc.replace(tzinfo=None).isoformat(timespec="microseconds")
+        timestamp = f"{clock}{tail}+00:00"
     result: Dict[str, Any] = {
-        "latest_timestamp": latest_dt.isoformat() if latest_dt else None,
+        "latest_timestamp": timestamp,
         "record": latest,
     }
     if args.value_key:

@@ -262,6 +262,8 @@ print("2026-10-01T12:34:56")
             self.assertEqual(list(module.iter_records(page)), [])
         for record in ({"items": [record], "hasMore": "application-value"},
                        {"records": [], "count": True},
+                       {"data": {}, "etag": {"application": "value"}},
+                       {"data": {}, "etag": "revision", "deviceId": "sensor-1"},
                        {"data": {}, "opc-next-page": {"application": "value"}}):
             self.assertEqual(list(module.iter_records(record)), [record])
 
@@ -341,6 +343,31 @@ print("2026-10-01T12:34:56")
         path = self._json_input("list.json", [{"data": [{"timestamp": "2026-10-01T00:00:00Z", "value": 1}]}, {"timestamp": "2026-10-01T01:00:00Z", "value": 2}])
         result = self._run([sys.executable, str(TWIN), "last-known", "--input", path])
         self._assert_condition(result.returncode == 0 and json.loads(result.stdout)["record"]["value"] == 2, "last_known_list_records")
+
+    def test_last_known_orders_full_fraction_and_retains_first_equal_instant(self):
+        earlier = {"timestamp": "2026-10-01T13:00:00.123456700Z", "value": 17}
+        later = {"timestamp": "2026-10-01T14:00:00.123456789+01:00", "value": 23}
+        equal = {"timestamp": "2026-10-01T13:00:00.1234567890Z", "value": 42}
+        # The positive offset borrows a second across midnight; the negative
+        # offset below expresses exactly the same instant.
+        midnight = {"timestamp": "2026-10-02T00:00:01.0000001+00:00:01.0000009", "value": 1}
+        same = {"timestamp": "2026-10-01T23:59:59.9999991-00:00:00.0000001", "value": 2}
+        after = {"timestamp": "2026-10-01T23:59:59.9999993Z", "value": 3}
+        expected_utc = "2026-10-01T13:00:00.123456789+00:00"
+        for records, winner, timestamp in (
+            ([earlier, later], later, expected_utc), ([later, earlier], later, expected_utc),
+            ([later, equal], later, expected_utc), ([equal, later], equal, expected_utc),
+            ([midnight, same], midnight, "2026-10-01T23:59:59.9999992+00:00"),
+            ([same, midnight], same, "2026-10-01T23:59:59.9999992+00:00"),
+            ([midnight, after], after, "2026-10-01T23:59:59.9999993+00:00"),
+        ):
+            with self.subTest(records=records):
+                path = self._json_input("observations.json", records)
+                result = self._run([sys.executable, str(TWIN), "last-known", "--input", path])
+                self.assertEqual(result.returncode, 0, result.stderr)
+                output = json.loads(result.stdout)
+                self.assertEqual(output["record"], winner)
+                self.assertEqual(output["latest_timestamp"], timestamp)
 
     def test_last_known_unwrapped_records_with_nested_timestamps(self):
         path = self._json_input("unwrapped-nested.json", [

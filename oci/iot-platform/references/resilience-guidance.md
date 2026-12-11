@@ -49,7 +49,11 @@ oci "${OCI_CLI_GLOBAL_ARGS[@]}" iot --region <oci_region> digital-twin-instance 
   --output json
 ```
 
-If a response includes a next page token, continue only while the next token is new and the page is useful. Stop and report the condition if a page is empty but returns another token, or if the same next token repeats.
+For a complete scan, follow each new next-page token within the page limit,
+including after an empty page. Count empty pages toward that limit. A successful
+read without a next token completes the scan. If a read fails, a token repeats,
+or the limit is reached with a token remaining, report partial results and the
+reason for stopping.
 
 For operator summaries, use targeted filters first:
 

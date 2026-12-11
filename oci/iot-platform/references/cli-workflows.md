@@ -271,18 +271,19 @@ oci "${OCI_CLI_GLOBAL_ARGS[@]}" iot --region <oci_region> digital-twin-instance 
   --output json
 ```
 
-Normalize exported JSON locally when helpful:
+For an export from this twin, select the measurement and the observation time
+associated with that property. For a model that stores both in `sample`, run:
 
 ```bash
 python3 scripts/twin_tools.py last-known \
   --input twin-content.json \
-  --device-key deviceId --device-id <device_id> \
-  --timestamp-key _metadata.timeLastHeard
+  --timestamp-key sample.observedAt --value-key sample.temperatureC
 ```
 
-Use both `--device-key` and `--device-id` to select one device; both values
-must be nonblank. Omit both to retain the all-record behavior. A partial or
-blank filter is rejected before the input file is read.
+Use the paths from the actual model or property metadata. If a reading has no
+associated time, report its value and mark its observation time unknown.
+`_metadata.timeLastHeard` dates the twin's last contact. For an export with
+multiple devices, use both `--device-key` and `--device-id` to select one.
 
 If the content response has metadata but no current values, treat that as incomplete evidence and check publish/rejected-data paths before claiming the twin is healthy.
 
@@ -303,12 +304,12 @@ oci "${OCI_CLI_GLOBAL_ARGS[@]}" --region "$OCI_REGION" iot digital-twin-adapter 
 ```
 
 Each list call requests one service page. Start each scan with `PAGE=()`.
-When the response has
-an `opc-next-page`, set `PAGE=(--page '<returned_token>')` and rerun the same
-list command. Keep matches and the number of rows inspected across responses.
-Finish when a successful response has no next token. If a read fails, a token
-repeats, an empty page has a next token, or the scan reaches its allowed limit,
-report the matches so far, rows inspected, and reason for stopping.
+When a response has a new `opc-next-page`, set `PAGE=(--page '<returned_token>')`
+and rerun the same list command within the page limit, even if the page was
+empty. Count every page toward the limit and keep the matches and row count.
+A successful response without a next token completes the scan. If a read fails,
+a token repeats, or the page limit is reached with a token remaining, report
+the scan as incomplete with its matches, rows inspected, and reason for stopping.
 
 If several exact-name adapters appear, show their IDs and lifecycle states and
 ask which ID to use. Proceed with a single name match only after the adapter
