@@ -470,14 +470,14 @@
       "id": "N2",
       "uri": "https://nodered.org/docs/user-guide/messages",
       "kind": "public-documentation",
-      "observed_date": "2026-09-11",
+      "observed_date": "2026-12-11",
       "immutable_ref": null
     },
     {
       "id": "N4",
       "uri": "https://nodered.org/docs/user-guide/handling-errors",
       "kind": "public-documentation",
-      "observed_date": "2026-09-11",
+      "observed_date": "2026-12-11",
       "immutable_ref": null
     },
     {
@@ -610,7 +610,7 @@
       "id": "N3",
       "uri": "https://nodered.org/docs/user-guide/context",
       "kind": "public-documentation",
-      "observed_date": "2026-09-11",
+      "observed_date": "2026-12-11",
       "immutable_ref": null
     },
     {
