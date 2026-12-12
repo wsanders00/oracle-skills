@@ -262,30 +262,21 @@ oci "${OCI_CLI_GLOBAL_ARGS[@]}" iot --region <oci_region> digital-twin-instance 
   --output json
 ```
 
-Get latest content with metadata:
+For a known instance OCID, run this Bash recipe from the skill directory. A fresh,
+successful private capture and property selection apply; no existing export is
+read. Pass the property and observation time paths from the actual model.
 
+<!-- recipe: KNOWN-TWIN-SELECT -->
 ```bash
-oci "${OCI_CLI_GLOBAL_ARGS[@]}" iot --region <oci_region> digital-twin-instance get-content \
-  --digital-twin-instance-id <digital_twin_instance_ocid> \
-  --should-include-metadata true \
-  --output json
+source scripts/gateway_read.sh
+read_selected_twin '<digital_twin_instance_ocid>' sample.temperatureC sample.observedAt
 ```
 
-For an export from this twin, select the measurement and the observation time
-associated with that property. For a model that stores both in `sample`, run:
-
-```bash
-python3 scripts/twin_tools.py last-known \
-  --input twin-content.json \
-  --timestamp-key sample.observedAt --value-key sample.temperatureC
-```
-
-Use the paths from the actual model or property metadata. If a reading has no
-associated time, report its value and mark its observation time unknown.
-`_metadata.timeLastHeard` dates the twin's last contact. For an export with
-multiple devices, use both `--device-key` and `--device-id` to select one.
-
-If the content response has metadata but no current values, treat that as incomplete evidence and check publish/rejected-data paths before claiming the twin is healthy.
+The function returns the helper's status and removes its private files on both
+success and failure. `_metadata.timeLastHeard` dates contact, not the reading.
+For exports containing multiple devices, use both `--device-key` and
+`--device-id` with the helper. Metadata without a property is incomplete
+current-state evidence; check publish/rejected-data paths before claiming health.
 
 ### Which gateway uses this adapter and what was its latest reading?
 
@@ -293,81 +284,70 @@ If the content response has metadata but no current values, treat that as incomp
 what was its latest reading? Show me how you know.”
 
 Use the operator's selected `IOT_DOMAIN_ID`, its `OCI_REGION`, and the Bash
-signer options above. First, list adapters with that display name. Check the
-exact name and domain in `data.items` and keep the distinct adapter IDs.
+signer options above. Run the recipe from the skill directory with Bash,
+Python 3 and jq installed. Set independent page budgets for adapter and gateway
+scans; every page, including an empty one, consumes its scan's budget. The
+instance list has no adapter-ID filter, so jq joins on the exact adapter ID.
+A similar twin name or shared model proves no association.
 
+Only complete scans with one distinct matching ID proceed automatically. Each
+scan prints its coverage, stop reason and matching IDs to stderr. Multiple
+exact-name adapter IDs or gateway IDs require an operator choice and a new,
+explicitly scoped read; do not silently pick the first. An incomplete scan
+cannot establish uniqueness, even when it has one match.
+
+The arguments are the exact adapter display name, property path, observation
+time path, adapter page budget and gateway page budget. Budgets are independent
+integers from 1 to 1000 (default 10 each). Choose bounds appropriate for the
+domain; exhausting either is incomplete coverage. Sourcing defines functions
+without making OCI calls. Both entry points use the same capture implementation.
+Use temporary storage outside the skill: leave `TMPDIR` unset for `/tmp`, or
+set it to an appropriate operator-owned temporary directory.
+
+<!-- recipe: GATEWAY-READ -->
 ```bash
-PAGE=()
-oci "${OCI_CLI_GLOBAL_ARGS[@]}" --region "$OCI_REGION" iot digital-twin-adapter list \
-  --iot-domain-id "$IOT_DOMAIN_ID" --display-name line-gateway-adapter \
-  "${PAGE[@]}" --output json
+source scripts/gateway_read.sh
+gateway_read line-gateway-adapter sample.temperatureC sample.observedAt 10 10
 ```
 
-Each list call requests one service page. Start each scan with `PAGE=()`.
-When a response has a new `opc-next-page`, set `PAGE=(--page '<returned_token>')`
-and rerun the same list command within the page limit, even if the page was
-empty. Count every page toward the limit and keep the matches and row count.
-A successful response without a next token completes the scan. If a read fails,
-a token repeats, or the page limit is reached with a token remaining, report
-the scan as incomplete with its matches, rows inspected, and reason for stopping.
+Exit 0 confirms the latest timed property among the supplied observations.
+Exit 1 means a completed scan found no match or the content had no eligible
+property, including metadata-only or ETag-only content. Exit 2 covers an
+incomplete scan, several distinct matches, a failed content read or an
+unrankable property. A page missing the fields needed to classify a row makes
+the scan incomplete. Use the scan summary and the reader's message to identify
+where it stopped. A successful result includes `selected_value`,
+`latest_timestamp` and the unwrapped `record`.
+The helper accepts the CLI's `data` envelope with or without a string `etag`.
+Zero is a reading. Twin-level `_metadata.timeLastHeard` cannot date it.
+For exit 2, a single undated value has null `latest_timestamp`; mixed dated and
+undated observations expose only `latest_dated`, and multiple unorderable
+observations have no winner. Report the uncertainty rather than claiming a
+latest overall value. Inspect failures before reporting; do not consume an
+older export after a failed GET.
 
-If several exact-name adapters appear, show their IDs and lifecycle states and
-ask which ID to use. Proceed with a single name match only after the adapter
-scan finishes. If it finishes with zero matches, report that for this domain.
+For example, after complete scans inspecting 2 adapter rows and 12 gateway
+rows, with one distinct adapter and matching gateway, an answer could be:
 
-Set `ADAPTER_ID` to the resolved ID. List gateway twins in the same domain
-and compare each row's `digital-twin-adapter-id` with it. The instance list
-has no adapter-ID filter. This read uses `jq` to retain both the matching
-rows and the continuation token, even when a response has zero matches.
+> `line-gateway-adapter` resolved to `<adapter_ocid>` in `<domain_ocid>`.
+> All 12 gateway rows were inspected; only `line-gateway-01` (`<twin_ocid>`)
+> used that adapter ID. A fresh content GET for that instance returned
+> `sample.temperatureC = 0`, observed at `2026-04-22T12:00:00Z` from
+> `sample.observedAt`. The later twin last-contact time does not change the
+> property's observation time.
 
-```bash
-ADAPTER_ID='<resolved_adapter_ocid>'
-PAGE=()
-set -o pipefail
-oci "${OCI_CLI_GLOBAL_ARGS[@]}" --region "$OCI_REGION" iot digital-twin-instance list \
-  --iot-domain-id "$IOT_DOMAIN_ID" --connectivity-type GATEWAY \
-  "${PAGE[@]}" --output json |
-  jq --arg id "$ADAPTER_ID" '{
-    inspected: (.data.items | length), next: ."opc-next-page",
-    matches: [.data.items[] | select(."digital-twin-adapter-id" == $id) |
-      {id, "display-name", "digital-twin-adapter-id", "connectivity-type"}]
-  }'
-```
+This classifies a named twin as `GATEWAY`; it does not identify the forwarder
+of another twin's particular report. Worked forwarding case: an `INDIRECT`
+twin has `gateways: ["<gateway_ocid>"]`, and its content has a timed temperature,
+but no forwarding log or ingress trace links the report's message ID to that
+gateway. The answer is: “The twin is indirect and has one configured gateway,
+`<gateway_ocid>`. The forwarding gateway for this report is unknown.”
 
-For this projection, use `next` as the continuation token. A similar twin
-name or shared model proves no adapter association. Say “only one gateway”
-only if the complete scan found one distinct matching twin ID. If several
-match, show them and ask which reading the operator wants. If none match,
-give the scan coverage and stop.
-
-Read current content using the ID from the matching **instance** row:
-
-```bash
-TWIN_ID='<matched_gateway_twin_ocid>'
-oci "${OCI_CLI_GLOBAL_ARGS[@]}" --region "$OCI_REGION" iot digital-twin-instance get-content \
-  --digital-twin-instance-id "$TWIN_ID" --should-include-metadata true --output json
-```
-
-The content keys depend on the model. For example, suppose the returned
-`data.sample` is `{"temperatureC":23.5,"observedAt":"2026-04-22T12:00:00Z"}`,
-where this modeled sample pairs the measurement with its device observation
-time. An answer using those illustrative results would be:
-
-> In `<domain_ocid>`, `line-gateway-adapter` resolved to `<adapter_ocid>`.
-> I checked all 12 gateway twins. Only `line-gateway-01` (`<twin_ocid>`)
-> had `digital-twin-adapter-id` equal to `<adapter_ocid>`. OCI CLI
-> `digital-twin-instance get-content` for `<twin_ocid>` returned
-> `sample.temperatureC = 23.5`, observed at `2026-04-22T12:00:00Z`
-> (`sample.observedAt`).
-
-Use the actual property, value and associated observation time. If multiple
-properties have different observation times, identify the latest by those
-times. If a value has no observation time, give the value and say its
-observation time is unknown. Query time and twin-level last-heard time cannot
-date an individual reading. If a successful read returns no observations
-(including metadata alone), say “Latest value and observation time are unknown from this source.”
-If the reader is unavailable or fails, name the reader and
-the failure, and retain the adapter and twin evidence already established.
+Raw pages, content and service errors stay in private temporary directories
+outside the skill and are removed by the owning subshell on success or failure.
+The functions return status to the caller; they do not exit an interactive
+shell. The returned record may contain other device data. Keep it private and
+report only the relevant IDs, scan coverage, property, value and observation time.
 
 ### Offline evidence and telemetry templates
 
@@ -387,6 +367,9 @@ distinct identifiers with usable observations. `complete` means at least one
 device was evaluated and no recognized record was skipped; `partial` means
 some devices were evaluated but at least one record was skipped; `unknown`
 means no device could be evaluated.
+
+`threshold_minutes_exact` reports the decimal minutes used for the inclusive
+comparison; `threshold_minutes` remains numeric for existing consumers.
 
 Exit status is 0 only for complete recognized-record coverage. Skipped records
 or no evaluable devices return 2, with JSON still written; `offline_count`
@@ -672,7 +655,19 @@ For teardown, read dependencies first, then delete in this order:
 3. adapters with no active dependent instances
 4. models with no active dependent adapters or instances
 
-Ask for explicit approval before destructive operations, and verify each resource reaches `DELETED` or disappears from active listings.
+Ask for explicit approval before destructive operations. Read and verify the exact
+target OCID and its dependencies before deletion. When the operation returns or
+documents a work request, require its successful terminal state and then verify
+the resource outcome by an exact-target read. Completion requires a documented
+`DELETED` state or an unambiguous, documented gone result for that OCID. A
+filtered-list miss, a transitional state, a failed work request, or an ambiguous
+authorization/not-found response leaves cleanup unresolved; dependent teardown
+must wait.
+
+Worked case: the active instance list is empty, but GET for the deleted target
+OCID still returns `DELETING`. Cleanup is pending, even if the delete was
+accepted. Wait for the applicable work request to succeed and the exact target
+to reach a documented deleted/gone outcome before deleting its adapter.
 
 ## Sources
 

@@ -223,7 +223,17 @@ For teardown or rollback:
 2. Delete digital twin instances.
 3. Delete adapters only after no active instances use them.
 4. Delete models only after no active adapters or instances depend on them.
-5. Verify each resource reaches `DELETED` or no longer appears in active listings.
+5. Verify deletion for the exact target OCID with a fresh read. Require the
+   applicable work request's successful terminal state whenever the operation
+   returns or documents one, then verify the resource outcome: a documented
+   `DELETED` state or an unambiguous, documented gone result for that target.
+
+A filtered-list miss is insufficient. Transitional states, failed requests and
+ambiguous authorization/not-found responses leave cleanup unresolved and dependent
+teardown waiting. For example, if an active-instance list is empty but the exact
+instance GET returns `DELETING`, keep its adapter and model. The accepted delete
+has not yet established a terminal resource outcome. Wait for the applicable work
+request to succeed and confirm the exact target's deleted/gone outcome.
 
 Never recommend broad deletion from a name match alone. Read the resource by OCID, confirm dependencies, and ask for explicit approval before destructive operations.
 

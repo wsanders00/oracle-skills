@@ -344,6 +344,188 @@ print("2026-10-01T12:34:56")
         result = self._run([sys.executable, str(TWIN), "last-known", "--input", path])
         self._assert_condition(result.returncode == 0 and json.loads(result.stdout)["record"]["value"] == 2, "last_known_list_records")
 
+    def _property_reading(self, records, *options):
+        path = self._json_input("property-readings.json", records)
+        return self._run([sys.executable, str(TWIN), "last-known", "--input", path,
+                          "--timestamp-key", "sample.observedAt", "--property-key",
+                          "sample.temperatureC", *options])
+
+    def test_property_selection_precedes_ranking_and_preserves_falsey_values(self):
+        for value in (0, False, ""):
+            wanted = {"deviceId": "a", "sample": {
+                "temperatureC": value, "observedAt": "2026-10-01T12:00:00.123456700Z"}}
+            others = [
+                {"deviceId": "a", "sample": {"observedAt": "2026-10-01T12:00:00.123456789Z"}},
+                {"deviceId": "a", "sample": {"temperatureC": None, "observedAt": "2026-10-02T00:00:00Z"}},
+                {"deviceId": "b", "sample": {"temperatureC": 99, "observedAt": "2026-10-03T00:00:00Z"}},
+            ]
+            for records in ([wanted, *others], [*reversed(others), wanted]):
+                with self.subTest(value=value, records=records):
+                    result = self._property_reading(records, "--device-key", "deviceId", "--device-id", "a")
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIs(type(json.loads(result.stdout)["selected_value"]), type(value))
+                    self.assertEqual(json.loads(result.stdout), {
+                        "selected_value": value, "record": wanted,
+                        "latest_timestamp": "2026-10-01T12:00:00.1234567+00:00",
+                    })
+
+    def test_property_absent_or_null_is_no_reading(self):
+        for records in ([], [{"sample": {"temperatureC": None}}],
+                        [{"sample": {"observedAt": "2026-10-01T12:00:00Z"}}],
+                        [{"_metadata": {"timeLastHeard": "2026-10-02T00:00:00Z"}}],
+                        [{"etag": "only-etag"}]):
+            with self.subTest(records=records):
+                result = self._property_reading(records)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertNotIn("selected_value", json.loads(result.stdout))
+
+    def test_property_unknown_ordering_does_not_claim_an_overall_winner(self):
+        dated = {"sample": {"temperatureC": 7, "observedAt": "2026-10-01T12:00:00Z"}}
+        for unknown_time in (None, "invalid", ""):
+            undated = {"sample": {"temperatureC": 0}}
+            if unknown_time is not None:
+                undated["sample"]["observedAt"] = unknown_time
+            for records in ([undated], [dated, undated], [undated, dated],
+                            [undated, {"sample": {"temperatureC": False}}]):
+                with self.subTest(records=records):
+                    result = self._property_reading(records)
+                    self.assertEqual(result.returncode, 2, result.stderr)
+                    data = json.loads(result.stdout)
+                    self.assertFalse(data["latest_overall_known"])
+                    self.assertEqual(data["ordering"], {
+                        "status": "incomplete", "eligible_records": len(records),
+                        "undated_records": len(records) - (dated in records),
+                    })
+                    if len(records) == 1:
+                        self.assertEqual(data["selected_value"], 0)
+                        self.assertEqual(data["record"], undated)
+                        self.assertIsNone(data["latest_timestamp"])
+                    elif dated in records:
+                        self.assertEqual(data["latest_dated"], {
+                            "selected_value": 7, "record": dated,
+                            "latest_timestamp": "2026-10-01T12:00:00+00:00",
+                        })
+                        self.assertNotIn("record", data)
+                        self.assertNotIn("selected_value", data)
+                    else:
+                        self.assertNotIn("record", data)
+                        self.assertNotIn("latest_dated", data)
+                        self.assertIn("no winner", data["error"])
+
+    def test_property_option_is_exclusive_and_highlight_still_ranks_all_records(self):
+        path = self._json_input("highlight.json", [
+            {"timestamp": "2026-10-01T12:00:00Z", "value": 0},
+            {"timestamp": "2026-10-01T13:00:00Z"},
+        ])
+        result = self._run([sys.executable, str(TWIN), "last-known", "--input", path,
+                            "--value-key", "value"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIsNone(json.loads(result.stdout)["selected_value"])
+        result = self._run([sys.executable, str(TWIN), "last-known", "--input", path,
+                            "--value-key", "value", "--property-key", "value"])
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("not allowed", result.stderr)
+
+    def test_exact_device_filter_rejects_nonidentifiers_and_preserves_numeric_ids(self):
+        invalid = [{"sample": {"temperatureC": 9, "observedAt": "2026-10-02T00:00:00Z"}}]
+        invalid += [{"deviceId": value, "sample": {
+            "temperatureC": 9, "observedAt": "2026-10-02T00:00:00Z"}}
+            for value in (None, True, False, {}, [], " ")]
+        for identifier in ("None", 7, 7.5, 0):
+            wanted = {"deviceId": identifier, "sample": {
+                "temperatureC": 0, "observedAt": "2026-10-01T12:00:00Z"}}
+            for records in ([wanted, *invalid], [*invalid, wanted]):
+                with self.subTest(identifier=identifier, records=records):
+                    result = self._property_reading(records, "--device-key", "deviceId",
+                                                    "--device-id", str(identifier))
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(json.loads(result.stdout)["record"], wanted)
+        result = self._property_reading(invalid, "--device-key", "deviceId", "--device-id", "None")
+        self.assertEqual(result.returncode, 1, result.stderr)
+
+    def test_mixed_whole_second_and_nanosecond_timestamps(self):
+        older = {"timestamp": "2026-10-01T12:00:00Z", "value": 1}
+        for timestamp in ("2026-10-01T12:00:00.000000100Z",
+                          "20261001T130000,000000100+010000",
+                          "2026-10-01T13:00:00.000000200+01:00:00.000000100"):
+            newer = {"timestamp": timestamp, "value": 2}
+            for records in ([older, newer], [newer, older]):
+                with self.subTest(timestamp=timestamp, records=records):
+                    path = self._json_input("mixed-precision.json", records)
+                    result = self._run([sys.executable, str(TWIN), "last-known", "--input", path])
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(json.loads(result.stdout), {
+                        "record": newer, "latest_timestamp": "2026-10-01T12:00:00.0000001+00:00"})
+
+    def test_timestamp_normalization_rejects_mixed_separators(self):
+        for timestamp in ("2026-1001T12:00:00Z", "202610-01T12:00:00Z",
+                          "2026-10-01T12:0000Z", "2026-10-01T1200:00Z",
+                          "2026-10-01T12:00:00+01:0000", "2026-10-01T12:00:00+0100:00"):
+            with self.subTest(timestamp=timestamp):
+                result = self._property_reading([{
+                    "sample": {"temperatureC": 0, "observedAt": timestamp}}])
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertIsNone(json.loads(result.stdout)["latest_timestamp"])
+
+    def test_blank_property_path_fails_before_input_read(self):
+        for key in ("", "  "):
+            with self.subTest(key=key):
+                result = self._run([sys.executable, str(TWIN), "last-known", "--input",
+                                    str(self.root / "absent.json"), "--property-key", key])
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("--property-key must be nonblank", result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+
+    def test_offline_submicrosecond_future_keeps_older_history(self):
+        older = {"deviceId": "a", "lastSeen": "2026-10-01T11:00:00Z"}
+        future = {"deviceId": "a", "lastSeen": "2026-10-01T12:00:00.0000001Z"}
+        for records in ([older, future], [future, older]):
+            with self.subTest(records=records):
+                path = self._json_input("future-nanoseconds.json", records)
+                result = self._run([sys.executable, str(TWIN), "offline", "--input", path,
+                                    "--threshold-minutes", "30", "--now", "2026-10-01T12:00:00Z"])
+                self.assertEqual(result.returncode, 2, result.stderr)
+                data = json.loads(result.stdout)
+                self.assertEqual(data["coverage"], {
+                    "scope": "recognized_records", "status": "partial", "records_total": 2,
+                    "records_evaluated": 1, "records_skipped": 1, "future_records": 1,
+                    "devices_evaluated": 1,
+                })
+                self.assertEqual(data["offline_devices"], [{"device_id": "a",
+                    "last_seen": "2026-10-01T11:00:00+00:00", "minutes_since_seen": 60.0}])
+
+    def test_offline_exact_reference_threshold_and_latest_selection(self):
+        records = [
+            {"deviceId": "boundary", "lastSeen": "2026-10-01T11:30:00.0000001Z"},
+            {"deviceId": "older", "lastSeen": "2026-10-01T11:30:00Z"},
+            {"deviceId": "newer", "lastSeen": "2026-10-01T11:30:00.0000002Z"},
+            {"deviceId": "reference", "lastSeen": "2026-10-01T12:00:00.0000001Z"},
+            {"deviceId": "latest", "lastSeen": "2026-10-01T11:30:00Z"},
+            {"deviceId": "latest", "lastSeen": "2026-10-01T11:30:00.0000002Z"},
+        ]
+        for ordered in (records, list(reversed(records))):
+            path = self._json_input("exact-threshold.json", ordered)
+            result = self._run([sys.executable, str(TWIN), "offline", "--input", path,
+                                "--threshold-minutes", "30", "--now", "2026-10-01T13:00:00.0000002+01:00:00.0000001"])
+            self.assertEqual(result.returncode, 0, result.stderr)
+            data = json.loads(result.stdout)
+            self.assertEqual(data["evaluated_at"], "2026-10-01T12:00:00.0000001+00:00")
+            self.assertEqual({row["device_id"] for row in data["offline_devices"]}, {"boundary", "older"})
+            self.assertEqual(data["coverage"]["future_records"], 0)
+
+    def test_offline_threshold_retains_decimal_input_precision(self):
+        path = self._json_input("decimal-threshold.json", [
+            {"deviceId": "a", "lastSeen": "2026-10-01T11:30:00Z"}])
+        for threshold, expected in (("29.9999999999999999999999999999", 1),
+                                    ("30", 1), ("30.0000000000000000000000000001", 0)):
+            with self.subTest(threshold=threshold):
+                result = self._run([sys.executable, str(TWIN), "offline", "--input", path,
+                                    "--threshold-minutes", threshold, "--now", "2026-10-01T12:00:00Z"])
+                self.assertEqual(result.returncode, 0, result.stderr)
+                data = json.loads(result.stdout)
+                self.assertEqual(data["offline_count"], expected)
+                self.assertEqual(data["threshold_minutes_exact"], threshold)
+
     def test_last_known_orders_full_fraction_and_retains_first_equal_instant(self):
         earlier = {"timestamp": "2026-10-01T13:00:00.123456700Z", "value": 17}
         later = {"timestamp": "2026-10-01T14:00:00.123456789+01:00", "value": 23}

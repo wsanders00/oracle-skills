@@ -138,8 +138,8 @@ for (const path of files) {
 // patterns alone. This verifier is the trust root and is intentionally not
 // self-hashed.
 const executableIntegrity = new Map([
-  ["scripts/verify-runtime.mjs", "c7ea6fc8555d8ee46fde50d974f83fd7a783c50b19fa8b058519801e694fd54b"],
-  ["scripts/verify-workflows.mjs", "6169e24aaae9aa702bb58b41c235243ee4e8e1aa839e654f5f73530626422273"],
+  ["scripts/verify-runtime.mjs", "8bd536dcb70270c2b14af98ba7414f19c8d19d377581fde7d3a2ceac7d7bb42c"],
+  ["scripts/verify-workflows.mjs", "1f7099fc8af883f6468c25ae2e2035278efd30759b848269dcd3be7d414765d8"],
   ["scripts/verify-node-capabilities.mjs", "6d48f53ce0fcd8f4b69526167699b6a5c0ad1d727641451a5b7a72f4f856f990"],
   ["assets/node-red/oci-iot-ingress-core.json", "fe51bd106564a35829bd4691c31f79c432189122f2c688b875ce080e82e773b4"]
 ]);
@@ -1109,7 +1109,7 @@ assert.deepEqual(
 );
 assert.equal(missingBatch?.expected?.index, missingBatch?.initialIndex, "hardcoded missing-object index contract failed");
 assert.equal(failedBatch?.expected?.index, failedBatch?.initialIndex, "hardcoded failed-download index contract failed");
-assert.equal(numericBatchTime?.expected?.rows?.[0]?.sourceTime, "2026-01-15T14:00:00.000Z", "hardcoded microsecond timestamp contract failed");
+assert.equal(numericBatchTime?.expected?.rows?.[0]?.sourceTime, "2026-01-15T14:00:00.000001Z", "hardcoded microsecond timestamp contract failed");
 assert.ok(emptyBatchNumber?.expected?.errors?.includes("invalid number: temperature"), "hardcoded empty numeric cell rejection failed");
 assert.deepEqual(invalidCalendarBatch?.expected?.errors, ["invalid timestamp"], "hardcoded invalid calendar timestamp rejection failed");
 

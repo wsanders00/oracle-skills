@@ -39,36 +39,39 @@ for (const [fixture, id] of [
 // Complete flow replacement is conditional and replaces one opaque document.
 const decideFlow = (testCase) => {
   const { current, candidate, preflight, ifMatch, response, readback } = testCase;
-  if (!current?.etag) return { decision: "abort", requestSent: false };
+  if (!current?.flowsEtag) return { decision: "abort", requestSent: false };
   if (!preflight?.backupSaved) return { decision: "abort", requestSent: false, reason: "backup-required" };
   if (preflight.candidateIsCompleteJson !== true || preflight.secretsEmbedded === true) {
     return { decision: "abort", requestSent: false, reason: "candidate-preflight-failed" };
   }
-  if (ifMatch !== current.etag) {
-    return { decision: "abort", retry: false, effectiveFlowsDocumentId: current.flowsDocumentId };
+  if (ifMatch !== current.flowsEtag) {
+    return { decision: "abort", retry: false, requestSent: false, effectiveState: "unchanged", effectiveFlowsDocumentId: current.flowsDocumentId };
   }
   if (response?.status === 412) {
-    return { decision: "abort", retry: false, effectiveFlowsDocumentId: current.flowsDocumentId };
+    return { decision: "abort", retry: false, requestSent: true, effectiveState: "unknown", requiresFreshReadAndReview: true };
   }
   if (response?.status === 200) {
     const readbackMatches = readback?.flowsDocumentId === candidate.flowsDocumentId
       && readback?.checksum === candidate.checksum;
     return readbackMatches
       ? { decision: "replace-and-confirm", readbackMatches: true }
-      : { decision: "escalate", reason: "effective-state-mismatch", retry: false };
+      : { decision: "escalate", reason: "effective-state-mismatch", retry: false, requestSent: true, effectiveState: "unknown", requiresFreshReadAndReview: true };
   }
   return { decision: "replace", request: "PUT-complete-flows", readbackRequired: true, effectiveFlowsDocumentId: candidate.flowsDocumentId };
 };
 
-assert.ok(Array.isArray(flow.cases) && flow.cases.length >= 6, "flow fixture needs replacement cases");
+assert.ok(Array.isArray(flow.cases) && flow.cases.length >= 8, "flow fixture needs replacement cases");
 assert.deepEqual(flow.cannotProve, ["IAM authorization", "credential restoration", "runtime health", "effective deployed state"]);
 for (const testCase of flow.cases) assert.deepEqual(decideFlow(testCase), testCase.expected, `flow case failed: ${testCase.caseId}`);
 const flowCases = casesById(flow);
-for (const id of ["matching-etag-replacement", "stale-etag-aborts", "missing-etag-aborts", "backup-before-replacement", "effective-state-readback", "readback-mismatch-escalates"]) {
+for (const id of ["matching-etag-replacement", "stale-etag-aborts", "missing-etag-aborts", "backup-before-replacement", "effective-state-readback", "readback-mismatch-escalates", "runtime-metadata-etag-not-valid-for-flows", "matching-flow-etag-then-http-412"]) {
   assert.ok(flowCases.has(id), `flow fixture missing required case: ${id}`);
 }
-assert.equal(flowCases.get("stale-etag-aborts").expected.retry, false, "stale flow ETag must not retry");
+assert.deepEqual(flowCases.get("stale-etag-aborts").expected, { decision: "abort", retry: false, requestSent: false, effectiveState: "unchanged", effectiveFlowsDocumentId: "flows-current-new" }, "flows ETag mismatch must stop before request");
 assert.equal(flowCases.get("missing-etag-aborts").expected.requestSent, false, "missing flow ETag must stop before request");
+assert.notEqual(flowCases.get("matching-etag-replacement").current.flowsEtag, flowCases.get("matching-etag-replacement").runtimeMetadata.etag, "flows and runtime metadata GET ETags must be distinct");
+assert.deepEqual(flowCases.get("runtime-metadata-etag-not-valid-for-flows").expected, { decision: "abort", retry: false, requestSent: false, effectiveFlowsDocumentId: "flows-current-a", effectiveState: "unchanged" }, "runtime metadata ETag cannot authorize flows write");
+assert.deepEqual(flowCases.get("matching-flow-etag-then-http-412").expected, { decision: "abort", retry: false, requestSent: true, effectiveState: "unknown", requiresFreshReadAndReview: true }, "HTTP 412 after matching flows preflight must record a sent request and require fresh review");
 assert.equal(flowCases.get("matching-etag-replacement").expected.request, "PUT-complete-flows", "flow replacement must be complete");
 assert.equal(flowCases.get("matching-etag-replacement").expected.readbackRequired, true, "flow replacement needs readback");
 assert.equal(flowCases.get("effective-state-readback").expected.readbackMatches, true, "flow readback must compare identity/checksum");

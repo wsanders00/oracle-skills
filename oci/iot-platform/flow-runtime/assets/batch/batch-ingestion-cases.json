@@ -30,8 +30,8 @@
         "rows": [
           {
             "topic": "data",
-            "payload": "{\"deviceType\":\"gateway\",\"externalKey\":\"gw-01\",\"time\":\"2026-01-15T14:00:00.000Z\",\"temperature\":21.5,\"humidity\":45.2}",
-            "sourceTime": "2026-01-15T14:00:00.000Z",
+            "payload": "{\"deviceType\":\"gateway\",\"externalKey\":\"gw-01\",\"time\":\"2026-01-15T14:00:00.000000Z\",\"temperature\":21.5,\"humidity\":45.2}",
+            "sourceTime": "2026-01-15T14:00:00.000000Z",
             "deviceType": "gateway",
             "externalKey": "gw-01"
           }
@@ -50,8 +50,8 @@
         "rows": [
           {
             "topic": "hvacs/child-01",
-            "payload": "{\"deviceType\":\"hvacs\",\"externalKey\":\"child-01\",\"time\":\"2026-01-15T14:00:00.000Z\",\"temperature\":72.5,\"humidity\":45.2}",
-            "sourceTime": "2026-01-15T14:00:00.000Z",
+            "payload": "{\"deviceType\":\"hvacs\",\"externalKey\":\"child-01\",\"time\":\"2026-01-15T14:00:00.000000Z\",\"temperature\":72.5,\"humidity\":45.2}",
+            "sourceTime": "2026-01-15T14:00:00.000000Z",
             "deviceType": "hvacs",
             "externalKey": "child-01"
           }
@@ -70,8 +70,8 @@
         "rows": [
           {
             "topic": "data",
-            "payload": "{\"deviceType\":\"gateway\",\"externalKey\":\"gw-01\",\"time\":\"2026-01-15T14:00:00.000Z\",\"temperature\":21.5,\"humidity\":45.2}",
-            "sourceTime": "2026-01-15T14:00:00.000Z",
+            "payload": "{\"deviceType\":\"gateway\",\"externalKey\":\"gw-01\",\"time\":\"2026-01-15T14:00:00.000000Z\",\"temperature\":21.5,\"humidity\":45.2}",
+            "sourceTime": "2026-01-15T14:00:00.000000Z",
             "deviceType": "gateway",
             "externalKey": "gw-01"
           }
@@ -103,16 +103,16 @@
     {
       "name": "numeric timestamp boundary",
       "objectName": "iot-data-7.csv",
-      "objectBytesBase64": "ZGV2aWNlVHlwZSxleHRlcm5hbEtleSx0aW1lc3RhbXAsdGVtcGVyYXR1cmUsaHVtaWRpdHkKaHZhY3MsY2hpbGQtMDEsMTc2ODQ4NTYwMDAwMDAwMCw3Mi41LDQ1LjIK",
+      "objectBytesBase64": "ZGV2aWNlVHlwZSxleHRlcm5hbEtleSx0aW1lc3RhbXAsdGVtcGVyYXR1cmUsaHVtaWRpdHkKaHZhY3MsY2hpbGQtMDEsMTc2ODQ4NTYwMDAwMDAwMSw3Mi41LDQ1LjIK",
       "initialIndex": 7,
-      "expected": { "download": "success", "index": 8, "rows": [{ "topic": "hvacs/child-01", "payload": "{\"deviceType\":\"hvacs\",\"externalKey\":\"child-01\",\"time\":\"2026-01-15T14:00:00.000Z\",\"temperature\":72.5,\"humidity\":45.2}", "sourceTime": "2026-01-15T14:00:00.000Z", "deviceType": "hvacs", "externalKey": "child-01" }], "errors": [] }
+      "expected": { "download": "success", "index": 8, "rows": [{ "topic": "hvacs/child-01", "payload": "{\"deviceType\":\"hvacs\",\"externalKey\":\"child-01\",\"time\":\"2026-01-15T14:00:00.000001Z\",\"temperature\":72.5,\"humidity\":45.2}", "sourceTime": "2026-01-15T14:00:00.000001Z", "deviceType": "hvacs", "externalKey": "child-01" }], "errors": [] }
     },
     {
       "name": "string timestamp boundary",
       "objectName": "iot-data-8.csv",
-      "objectBytesBase64": "ZGV2aWNlVHlwZSxleHRlcm5hbEtleSx0aW1lc3RhbXAsdGVtcGVyYXR1cmUsaHVtaWRpdHkKaHZhY3MsY2hpbGQtMDEsMjAyNi0wMS0xNVQxNDozMDowMC4wMDBaLDcyLjUsNDUuMgo=",
+      "objectBytesBase64": "ZGV2aWNlVHlwZSxleHRlcm5hbEtleSx0aW1lc3RhbXAsdGVtcGVyYXR1cmUsaHVtaWRpdHkKaHZhY3MsY2hpbGQtMDEsMjAyNi0wMS0xNVQxNDozMDowMC4xMjM0NTZaLDcyLjUsNDUuMgpodmFjcyxjaGlsZC0wMSwyMDI2LTAxLTE1VDE0OjMwOjAwLjEyMzQ1NjAwMVosNzIuNSw0NS4yCg==",
       "initialIndex": 8,
-      "expected": { "download": "success", "index": 9, "rows": [{ "topic": "hvacs/child-01", "payload": "{\"deviceType\":\"hvacs\",\"externalKey\":\"child-01\",\"time\":\"2026-01-15T14:30:00.000Z\",\"temperature\":72.5,\"humidity\":45.2}", "sourceTime": "2026-01-15T14:30:00.000Z", "deviceType": "hvacs", "externalKey": "child-01" }], "errors": [] }
+      "expected": { "download": "success", "index": 9, "rows": [{ "topic": "hvacs/child-01", "payload": "{\"deviceType\":\"hvacs\",\"externalKey\":\"child-01\",\"time\":\"2026-01-15T14:30:00.123456Z\",\"temperature\":72.5,\"humidity\":45.2}", "sourceTime": "2026-01-15T14:30:00.123456Z", "deviceType": "hvacs", "externalKey": "child-01" }], "errors": ["invalid timestamp"] }
     },
     {
       "name": "empty object",
@@ -126,7 +126,7 @@
       "objectName": "iot-data-10.csv",
       "objectBytesBase64": "ZGV2aWNlVHlwZSxleHRlcm5hbEtleSx0aW1lc3RhbXAsdGVtcGVyYXR1cmUsaHVtaWRpdHkKZ2F0ZXdheSxndy0wMSwyMDI2LTAxLTE1VDE0OjAwOjAwLjAwMFosMjEuNSw0NS4yCmh2YWNzLGNoaWxkLTAxLDIwMjYtMDEtMTVUMTQ6MDE6MDAuMDAwWiwyMi4wLDQ0LjkK",
       "initialIndex": 10,
-      "expected": { "download": "success", "index": 11, "rows": [{ "topic": "data", "payload": "{\"deviceType\":\"gateway\",\"externalKey\":\"gw-01\",\"time\":\"2026-01-15T14:00:00.000Z\",\"temperature\":21.5,\"humidity\":45.2}", "sourceTime": "2026-01-15T14:00:00.000Z", "deviceType": "gateway", "externalKey": "gw-01" }, { "topic": "hvacs/child-01", "payload": "{\"deviceType\":\"hvacs\",\"externalKey\":\"child-01\",\"time\":\"2026-01-15T14:01:00.000Z\",\"temperature\":22,\"humidity\":44.9}", "sourceTime": "2026-01-15T14:01:00.000Z", "deviceType": "hvacs", "externalKey": "child-01" }], "errors": [] }
+      "expected": { "download": "success", "index": 11, "rows": [{ "topic": "data", "payload": "{\"deviceType\":\"gateway\",\"externalKey\":\"gw-01\",\"time\":\"2026-01-15T14:00:00.000000Z\",\"temperature\":21.5,\"humidity\":45.2}", "sourceTime": "2026-01-15T14:00:00.000000Z", "deviceType": "gateway", "externalKey": "gw-01" }, { "topic": "hvacs/child-01", "payload": "{\"deviceType\":\"hvacs\",\"externalKey\":\"child-01\",\"time\":\"2026-01-15T14:01:00.000000Z\",\"temperature\":22,\"humidity\":44.9}", "sourceTime": "2026-01-15T14:01:00.000000Z", "deviceType": "hvacs", "externalKey": "child-01" }], "errors": [] }
     },
     {
       "name": "missing object",
@@ -196,6 +196,16 @@
       "objectBytesBase64": "ZGV2aWNlVHlwZSxleHRlcm5hbEtleSx0aW1lc3RhbXAsdGVtcGVyYXR1cmUsaHVtaWRpdHkKaHZhY3MsY2hpbGQtY2FsZW5kYXIsMjAyNi0wMi0zMFQxMjowMDowMFosNzIuNSw0NS4yCg==",
       "initialIndex": 20,
       "expected": { "download": "success", "index": 21, "rows": [], "errors": ["invalid timestamp"] }
+    },
+    {
+      "name": "distinct microseconds within one millisecond",
+      "objectName": "iot-data-21.csv",
+      "objectBytesBase64": "ZGV2aWNlVHlwZSxleHRlcm5hbEtleSx0aW1lc3RhbXAsdGVtcGVyYXR1cmUsaHVtaWRpdHkKaHZhY3MsY2hpbGQtMDEsMjAyNi0wMS0xNVQxNDozMDowMC4xMjM0NTZaLDcyLjUsNDUuMgpodmFjcyxjaGlsZC0wMSwyMDI2LTAxLTE1VDE0OjMwOjAwLjEyMzQ1N1osNzMuMCw0Ni4wCg==",
+      "initialIndex": 21,
+      "expected": { "download": "success", "index": 22, "rows": [
+        { "topic": "hvacs/child-01", "payload": "{\"deviceType\":\"hvacs\",\"externalKey\":\"child-01\",\"time\":\"2026-01-15T14:30:00.123456Z\",\"temperature\":72.5,\"humidity\":45.2}", "sourceTime": "2026-01-15T14:30:00.123456Z", "deviceType": "hvacs", "externalKey": "child-01" },
+        { "topic": "hvacs/child-01", "payload": "{\"deviceType\":\"hvacs\",\"externalKey\":\"child-01\",\"time\":\"2026-01-15T14:30:00.123457Z\",\"temperature\":73,\"humidity\":46}", "sourceTime": "2026-01-15T14:30:00.123457Z", "deviceType": "hvacs", "externalKey": "child-01" }
+      ], "errors": [] }
     }
   ]
 }

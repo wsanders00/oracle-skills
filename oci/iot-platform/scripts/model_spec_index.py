@@ -24,6 +24,7 @@ MAX_JSON_NODES = 50_000
 MAX_REFERENCE_HOPS = 16
 MAX_RECORDS = 10_000
 MAX_VISITS = 50_000
+MAX_EXPANDED_ENUM_BYTES = 8 * 1024 * 1024
 
 DTMI_RE = re.compile(r"^dtmi:[A-Za-z][A-Za-z0-9_]*(?::[A-Za-z][A-Za-z0-9_]*)*;[1-9][0-9]{0,8}(?:\.[1-9][0-9]{0,5})?$")
 DTMI_MAX_LENGTH = 128
@@ -136,6 +137,7 @@ class Catalog:
         self.record_limit_reported = False
         self.bytes_total = 0
         self.visits = 0
+        self.expanded_enum_bytes = 0
         self.visit_limit_reported = False
         self.records: List[Dict[str, Any]] = []
         self.record_by_identity: Dict[Tuple[str, str, Tuple[str, ...], str], Dict[str, Any]] = {}
@@ -402,6 +404,13 @@ class Catalog:
                 self.issue("unsupported_schema", source, model_id=model_id,
                            interface_id=interface_id, component_path=list(component_path), name=name)
                 return None
+            # Reusing a named enum produces another copy in the rendered catalog.
+            if len(enum_values) > MAX_VISITS - self.visits:
+                self.truncated = True
+                self.issue("schema_traversal_limit_exceeded", source, model_id=model_id,
+                           interface_id=interface_id, component_path=list(component_path), name=name)
+                return None
+            self.visits += len(enum_values)
             safe_values = []
             for enum_value in enum_values:
                 if (not isinstance(enum_value, dict) or not isinstance(enum_value.get("name"), str)
@@ -410,7 +419,16 @@ class Catalog:
                     self.issue("unsupported_schema", source, model_id=model_id,
                                interface_id=interface_id, component_path=list(component_path), name=name)
                     return None
-                safe_values.append({"name": enum_value["name"], "value": enum_value["enumValue"]})
+                member = {"name": enum_value["name"], "value": enum_value["enumValue"]}
+                # Compact ASCII JSON bounds even escaped names and string values.
+                size = len(json.dumps(member, ensure_ascii=True, separators=(",", ":")))
+                if size > MAX_EXPANDED_ENUM_BYTES - self.expanded_enum_bytes:
+                    self.truncated = True
+                    self.issue("enum_expansion_byte_limit_exceeded", source, model_id=model_id,
+                               interface_id=interface_id, component_path=list(component_path), name=name)
+                    return None
+                self.expanded_enum_bytes += size
+                safe_values.append(member)
             return {"type": "Enum", "value_schema": value_schema, "values": safe_values}
         if kind == "Map":
             map_key = value.get("mapKey")
@@ -457,6 +475,8 @@ class Catalog:
             before = len(self.issues)
             schema = self.resolve_schema(content.get("schema"), source, model_id, interface_id,
                                          component_path, name)
+            if self.truncated:
+                return
             if schema is None and len(self.issues) == before:
                 self.issue("unsupported_schema", source, model_id=model_id,
                            interface_id=interface_id, component_path=list(component_path), name=name)
@@ -539,6 +559,8 @@ class Catalog:
                         self.issue("invalid_interface_reference", source, model_id=root_id, interface_id=interface_id)
                         continue
                     self.traverse_interface(root_id, parent, component_path, next_stack, depth + 1)
+                    if self.truncated:
+                        return
         contents = interface.get("contents", [])
         if not isinstance(contents, list):
             self.issue("invalid_contents", source, model_id=root_id, interface_id=interface_id)

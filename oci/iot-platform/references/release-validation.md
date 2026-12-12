@@ -13,7 +13,7 @@ SDK or Node-RED package installation.
 | Domain bootstrap | Bash, OCI CLI and jq |
 | HTTPS publish template | Bash, curl 7.76+ and base64 |
 | Data diagnostics request | Bash, Python 3 and curl 8.4+ |
-| Offline acceptance | Bash, Python 3, Node.js and ripgrep; curl/base64 for helper checks and OpenSSL 3+ for the synthetic CSR check |
+| Offline acceptance | Bash, Python 3, Node.js and ripgrep, real jq for gateway projections, curl/base64 for helper checks and OpenSSL 3+ for the synthetic CSR check |
 
 The November 17 offline baseline passed with Bash 3.2.57, Python 3.14.10 and
 Node.js 26.13.1. Those are tested versions, not newly asserted minimums. Publish
@@ -42,6 +42,12 @@ local Markdown-link checks, and redaction/provenance scanning. It uses local
 synthetic fixtures and makes no OCI or curl network requests. The package name,
 repository path, and `$oci-iot-platform` invocation retain the documented
 compatibility exception; that exception does not pass a directory-name check.
+
+From the full repository root, also run `python3 tests/check_iot_discovery.py`
+to check the marketplace, OCI router and agent card together. Confirm direct
+invocation separately in the intended client with the candidate skill loaded.
+For timestamp changes, run the focused operator cases on Python 3.9, 3.10
+and the current baseline, and record the versions actually exercised.
 
 ## Content Review
 

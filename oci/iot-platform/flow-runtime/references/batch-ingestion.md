@@ -30,9 +30,8 @@ objects, make that a selected policy and fence it against an unbounded loop.
 Oracle's scenario uses sequential names such as `iot-data-<counter>.csv`
 (starting at counter `1`) and a CSV contract with `deviceType`, `externalId`,
 `time`, device metrics, and `mode`. The documented integer `time` values are
-Unix epoch microseconds (not milliseconds); convert with an integer-safe
-microseconds-to-milliseconds operation before formatting ISO UTC. Retain an
-already valid ISO UTC string. The Object Storage node returns a Buffer;
+Unix epoch microseconds. Keep the microsecond remainder when converting the
+integer to UTC. The Object Storage node returns a Buffer;
 the scenario converts it to UTF-8 text before the CSV node. The compact fixture
 uses `externalKey` and `timestamp` as sanitized aliases so its expected rows
 stay readable; an implementation must map the selected scenario's `externalId`
@@ -56,7 +55,10 @@ separate evidence and must not replace observation time.
 
 Timestamp boundaries in the fixture are deliberately explicit: an ISO-8601
 UTC string and a non-negative integer Unix epoch in microseconds (carried as a
-CSV string) are accepted and normalized to an ISO UTC string. Reject negative,
+CSV string) are formatted as UTC with exactly six fractional digits for the
+direct `timeObserved` mapping. Pad shorter fractions with zeros. Extra digits
+must all be zero for the conversion to be exact. For example, `.123456000Z`
+becomes `.123456Z`, while `.123456001Z` is a row error. Reject negative,
 unsafe, out-of-Date-range integers, and calendar-invalid ISO values rather
 than letting a date library normalize them to another observation. Required numeric CSV cells must be
 non-empty; do not let `Number("")` silently become zero. Other timestamp forms

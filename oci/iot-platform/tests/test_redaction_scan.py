@@ -11,6 +11,8 @@ import unittest
 
 SCANNER = Path(__file__).with_name("redaction_scan.sh")
 CLEAN_MESSAGE = "No obvious secret or internal-provenance patterns found."
+CANARY = "synthetic-value"
+ADJACENT = "synthetic-neighbor"
 
 
 class RedactionScanTests(unittest.TestCase):
@@ -37,8 +39,8 @@ class RedactionScanTests(unittest.TestCase):
 
     def write_match(self, prefix=""):
         # Assemble a synthetic marker so this test's source remains scannable.
-        marker = "IAM_" + "PASSWORD=" + "synthetic-value"
-        (self.package / "example.md").write_text(prefix + marker + "\n", encoding="utf-8")
+        marker = "IAM_" + "PASSWORD=" + CANARY
+        (self.package / "example.md").write_text(prefix + marker + " " + ADJACENT + "\n", encoding="utf-8")
 
     def test_clean_input(self):
         (self.package / "example.md").write_text("Public example.\n", encoding="utf-8")
@@ -51,6 +53,9 @@ class RedactionScanTests(unittest.TestCase):
         result = self.run_scan()
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertIn("example.md", result.stdout)
+        for stream in (result.stdout, result.stderr):
+            self.assertNotIn(CANARY, stream)
+            self.assertNotIn(ADJACENT, stream)
         self.assertNotIn(CLEAN_MESSAGE, result.stdout)
 
     def test_filename_mention_does_not_hide_matching_content(self):
@@ -89,6 +94,7 @@ class RedactionScanTests(unittest.TestCase):
                 mock.chmod(0o700)
                 result = self.run_scan(str(self.bin))
                 self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertNotIn("partial scan output", result.stdout + result.stderr)
                 self.assertNotIn(CLEAN_MESSAGE, result.stdout)
                 self.assertIn("failed", result.stderr.lower())
 

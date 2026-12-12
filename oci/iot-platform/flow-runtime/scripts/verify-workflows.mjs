@@ -43,7 +43,7 @@ const prepareObjectName = (index) => {
   return `iot-data-${index}.csv`;
 };
 
-const parseTimestamp = (raw) => {
+const parseTimestamp = (raw, { requireMicroseconds = true } = {}) => {
   const value = String(raw ?? "").trim();
   if (/^\d+$/.test(value)) {
     // Oracle's documented batch sample uses Unix epoch microseconds. Use BigInt
@@ -54,7 +54,8 @@ const parseTimestamp = (raw) => {
     if (micros > maxSafeInteger || micros > maxDateMilliseconds * 1000n) return null;
     const milliseconds = micros / 1000n;
     const date = new Date(Number(milliseconds));
-    return Number.isNaN(date.getTime()) ? null : date.toISOString();
+    const remainder = String(micros % 1000n).padStart(3, "0");
+    return date.toISOString().slice(0, -1) + remainder + "Z";
   }
   const iso = value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?Z$/);
   if (!iso) return null;
@@ -67,7 +68,9 @@ const parseTimestamp = (raw) => {
     || date.getUTCHours() !== Number(hour)
     || date.getUTCMinutes() !== Number(minute)
     || date.getUTCSeconds() !== Number(second)) return null;
-  return date.toISOString();
+  const fraction = iso[7] ?? "";
+  if (/[1-9]/.test(fraction.slice(6))) return requireMicroseconds ? null : value;
+  return value.slice(0, 19) + "." + fraction.slice(0, 6).padEnd(6, "0") + "Z";
 };
 
 const parseRequiredNumber = (raw) => {
@@ -139,7 +142,17 @@ assert.equal(prepareObjectName(0), null);
 assert.equal(transformBatchCase(batch.cases.find(({ name }) => name === "missing object")).index, 11);
 assert.equal(transformBatchCase(batch.cases.find(({ name }) => name === "download failure leaves index unchanged")).index, 12);
 assert.equal(transformBatchCase(batch.cases.find(({ name }) => name === "requested object does not match counter")).download, "invalid-object-name");
-assert.equal(parseTimestamp("1768485600000000"), "2026-01-15T14:00:00.000Z");
+const distinctMicrosecondBatch = batch.cases.find(({ name }) => name === "distinct microseconds within one millisecond");
+assert.deepEqual(
+  distinctMicrosecondBatch?.expected?.rows?.map((row) => [row.sourceTime, JSON.parse(row.payload).time]),
+  [
+    ["2026-01-15T14:30:00.123456Z", "2026-01-15T14:30:00.123456Z"],
+    ["2026-01-15T14:30:00.123457Z", "2026-01-15T14:30:00.123457Z"]
+  ],
+  "hardcoded distinct same-millisecond output times contract failed"
+);
+assert.equal(parseTimestamp("1768485600000000"), "2026-01-15T14:00:00.000000Z");
+assert.equal(parseTimestamp("1768485600000001"), "2026-01-15T14:00:00.000001Z");
 assert.equal(parseTimestamp("9007199254740992"), null);
 assert.equal(parseTimestamp("8640000000000000001"), null);
 assert.equal(parseTimestamp("2026-02-30T12:00:00Z"), null);
@@ -156,7 +169,7 @@ const monitoringResult = (testCase) => {
     return { route: "final", reason: "invalid-identity", commands: [], recordId: record?.recordId ?? null };
   }
   if (record.twinId !== testCase.targetTwinId) return { route: "final", reason: "twin-mismatch", commands: [], recordId: null };
-  if (!record.recordId || !parseTimestamp(record.sourceTime)) return { route: "final", reason: "invalid-source-time", commands: [], recordId: record.recordId ?? null };
+  if (!record.recordId || !parseTimestamp(record.sourceTime, { requireMicroseconds: false })) return { route: "final", reason: "invalid-source-time", commands: [], recordId: record.recordId ?? null };
   if (!Number.isFinite(record.metrics?.temperature)) return { route: "final", reason: "invalid-metric", commands: [], recordId: record.recordId };
   if (record.metrics.temperature < monitoring.contract.threshold.value) return { route: "final", reason: "below-threshold", commands: [], recordId: record.recordId };
   return { route: "command", reason: "threshold", commands: [{ sourceRecordId: record.recordId, twinId: record.twinId, deviceType: record.deviceType, externalKey: record.externalKey, requestEndpoint: `${record.deviceType}/${record.externalKey}/command/setMode`, responseEndpoint: `${record.deviceType}/${record.externalKey}/command/response`, command: "setMode", value: "eco" }], recordId: record.recordId };

@@ -179,7 +179,11 @@ private yourself. There is no default cache, refresh, cleanup, or overwrite mode
 
 Bounds: 32 files, 1 MiB per file, 8 MiB total, per-file JSON depth 32 and 50,000
 nodes, 128 digits per JSON integer, 16 reference hops, 50,000 traversal visits,
-and 10,000 scoped telemetry records.
+and 10,000 scoped telemetry records. Each enum member costs one traversal
+visit each time its schema is expanded. Across the catalog, expanded members
+also share an 8 MiB allowance measured as compact ASCII-escaped JSON for their
+`name` and `value` objects. If either allowance runs out, the catalog returns
+completed records, marks coverage truncated and exits with status 2.
 Limits produce issues/partial coverage rather than a complete-catalog claim.
 No directory scans or reference-driven file/URL reads occur; input symlinks are
 rejected. Split explicitly selected exports if these limits are reached.

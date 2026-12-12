@@ -6,9 +6,16 @@ import json
 import math
 import re
 from datetime import datetime, timedelta, timezone
-from decimal import Decimal, ROUND_FLOOR, localcontext
+from decimal import Decimal, InvalidOperation, MAX_EMAX, MIN_EMIN, ROUND_FLOOR, localcontext
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
+
+
+def decimal_minutes(value: str) -> Decimal:
+    try:
+        return Decimal(value)
+    except InvalidOperation:
+        raise argparse.ArgumentTypeError("threshold must be a number")
 
 
 def parse_args() -> argparse.Namespace:
@@ -24,10 +31,15 @@ def parse_args() -> argparse.Namespace:
         default="timestamp",
         help="Timestamp key path (supports dot notation)",
     )
-    p_last.add_argument(
+    selection = p_last.add_mutually_exclusive_group()
+    selection.add_argument(
         "--value-key",
         default=None,
         help="Value key path to highlight (supports dot notation)",
+    )
+    selection.add_argument(
+        "--property-key", default=None,
+        help="Select observations with a present, non-null property (dot notation)",
     )
 
     p_offline = subparsers.add_parser("offline", help="List offline devices")
@@ -44,7 +56,7 @@ def parse_args() -> argparse.Namespace:
     )
     p_offline.add_argument(
         "--threshold-minutes",
-        type=float,
+        type=decimal_minutes,
         required=True,
         help="Offline threshold in minutes",
     )
@@ -121,98 +133,148 @@ def get_key_path(data: Dict[str, Any], path: Optional[str]) -> Any:
     return current
 
 
-def parse_time(value: Any) -> Optional[datetime]:
-    if not isinstance(value, str) or not value.strip():
-        return None
-    normalized = value.strip().replace("Z", "+00:00")
-    try:
-        dt = datetime.fromisoformat(normalized)
-    except (ValueError, OverflowError):
-        return None
-    if dt.tzinfo is None:
-        return dt.replace(tzinfo=timezone.utc)
-    try:
-        return dt.astimezone(timezone.utc)
-    except (ValueError, OverflowError):
-        return None
-
-
-# Keep the date and whole-second fields in a form fromisoformat can validate.
+# Normalize before parsing: Python 3.9/3.10 do not accept arbitrary fractions.
 _ISO_CLOCK = re.compile(
-    r"(?P<clock>(?:\d{4}-?\d{2}-?\d{2}|\d{4}-?W\d{2}(?:-?\d)?).[\d:]+)"
+    r"(?P<date>\d{4}-\d{2}-\d{2}|\d{8}|\d{4}-W\d{2}(?:-\d)?|\d{4}W\d{2}\d?)"
+    r"(?:.(?P<clock>\d{2}:\d{2}(?::\d{2})?|\d{2}(?:\d{2}){0,2})"
     r"(?:[.,](?P<fraction>\d+))?"
-    r"(?:(?P<offset>[+-][\d:]+)(?:[.,](?P<offset_fraction>\d+))?|Z)?",
+    r"(?:(?P<offset>[+-](?:\d{2}:\d{2}(?::\d{2})?|\d{2}(?:\d{2}){0,2}))"
+    r"(?:[.,](?P<offset_fraction>\d+))?|Z)?)?",
     re.ASCII | re.DOTALL,
 )
 
 
 def observation_instant(value: Any) -> Optional[Tuple[datetime, str]]:
-    utc = parse_time(value)
-    if utc is None:
+    if not isinstance(value, str):
         return None
     match = _ISO_CLOCK.fullmatch(value.strip())
     if match is None:
-        return utc, ""
-
+        return None
+    date = match["date"].replace("-", "")
+    clock = (match["clock"] or "00").replace(":", "").ljust(6, "0")
+    offset = match["offset"]
+    normalized_offset = "+00:00"
+    if offset:
+        parts = offset[1:].replace(":", "").ljust(6, "0")
+        normalized_offset = f"{offset[0]}{parts[:2]}:{parts[2:4]}:{parts[4:]}"
+    try:
+        if "W" in date:
+            date_part = datetime.fromisocalendar(int(date[:4]), int(date[5:7]),
+                                               int(date[7:] or "1")).date().isoformat()
+        else:
+            date_part = f"{date[:4]}-{date[4:6]}-{date[6:]}"
+        base = datetime.fromisoformat(
+            f"{date_part}T{clock[:2]}:{clock[2:4]}:{clock[4:]}{normalized_offset}"
+        ).astimezone(timezone.utc)
+    except (ValueError, OverflowError):
+        return None
     digits = match["fraction"] or ""
     offset_digits = match["offset_fraction"]
+    carry = 0
     if offset_digits:
-        # Apply both fractions to the whole UTC second before rounding to
-        # datetime's microseconds. An offset can carry into an adjacent second.
-        base = parse_time(match["clock"] + match["offset"])
-        if base is None:
-            return None
+        # Apply both fractions before splitting off datetime's microseconds.
+        # An offset can carry into an adjacent second.
         with localcontext() as ctx:
             ctx.prec = max(len(digits), len(offset_digits)) + 2
             clock_fraction = Decimal("0." + (digits or "0"))
-            offset_fraction = Decimal(match["offset"][0] + "0." + offset_digits)
+            offset_fraction = Decimal(offset[0] + "0." + offset_digits)
             fraction = clock_fraction - offset_fraction
             carry = int(fraction.to_integral_value(rounding=ROUND_FLOOR))
             digits = format(fraction - carry, "f").partition(".")[2]
-        try:
-            utc = (base + timedelta(seconds=carry)).replace(microsecond=int(digits[:6].ljust(6, "0")))
-        except OverflowError:
-            return None
+    try:
+        utc = (base + timedelta(seconds=carry)).replace(microsecond=int(digits[:6].ljust(6, "0")))
+    except OverflowError:
+        return None
 
     # At equal UTC microseconds, canonical decimal tails sort lexically.
     return utc, digits[6:].rstrip("0")
+
+
+def render_instant(instant: Tuple[datetime, str]) -> str:
+    utc, tail = instant
+    if tail:
+        return utc.replace(tzinfo=None).isoformat(timespec="microseconds") + tail + "+00:00"
+    return utc.isoformat()
+
+
+def usable_identifier(value: Any) -> bool:
+    return (isinstance(value, str) and bool(value.strip())) or (
+        not isinstance(value, bool) and isinstance(value, (int, float))
+        and (isinstance(value, int) or math.isfinite(value))
+    )
+
+
+def elapsed_seconds(later: Tuple[datetime, str], earlier: Tuple[datetime, str]) -> Decimal:
+    delta = later[0] - earlier[0]
+    with localcontext() as ctx:
+        ctx.prec = max(len(later[1]), len(earlier[1])) + 40
+        return (Decimal(delta.days * 86400 + delta.seconds)
+                + Decimal(delta.microseconds) / 1000000
+                + Decimal("0.000000" + (later[1] or "0"))
+                - Decimal("0.000000" + (earlier[1] or "0")))
 
 
 def cmd_last_known(args: argparse.Namespace) -> int:
     payload = load_json(args.input)
     latest: Optional[Dict[str, Any]] = None
     latest_instant: Optional[Tuple[datetime, str]] = None
+    undated_count = 0
+    first_undated: Optional[Dict[str, Any]] = None
+    eligible = 0
     for record in iter_records(payload):
         if args.device_key and args.device_id:
-            if str(get_key_path(record, args.device_key)) != args.device_id:
+            identifier = get_key_path(record, args.device_key)
+            if not usable_identifier(identifier) or str(identifier) != args.device_id:
                 continue
+        if args.property_key and get_key_path(record, args.property_key) is None:
+            continue
+        eligible += 1
         instant = observation_instant(get_key_path(record, args.timestamp_key))
         if instant is None:
+            if args.property_key:
+                undated_count += 1
+                if first_undated is None:
+                    first_undated = record
             continue
         if latest_instant is None or instant > latest_instant:
             latest_instant = instant
             latest = record
 
+    if args.property_key and undated_count:
+        result: Dict[str, Any] = {
+            "latest_overall_known": False,
+            "ordering": {"status": "incomplete", "eligible_records": eligible,
+                         "undated_records": undated_count},
+        }
+        if latest_instant is not None:
+            result["latest_dated"] = {
+                "selected_value": get_key_path(latest, args.property_key),
+                "latest_timestamp": render_instant(latest_instant), "record": latest,
+            }
+        elif undated_count == 1:
+            result.update(selected_value=get_key_path(first_undated, args.property_key),
+                          latest_timestamp=None, record=first_undated)
+        else:
+            result["error"] = "Multiple property observations have unknown ordering; no winner selected"
+        print(json.dumps(result, indent=2))
+        return 2
+
     if latest_instant is None:
         print(
             json.dumps(
-                {"error": "No record matched filter or timestamp was unparsable"},
+                {"error": ("No eligible property observation" if args.property_key else
+                           "No record matched filter or timestamp was unparsable")},
                 indent=2,
             )
         )
         return 1
 
-    utc, tail = latest_instant
-    timestamp = utc.isoformat()
-    if tail:
-        clock = utc.replace(tzinfo=None).isoformat(timespec="microseconds")
-        timestamp = f"{clock}{tail}+00:00"
-    result: Dict[str, Any] = {
-        "latest_timestamp": timestamp,
+    result = {
+        "latest_timestamp": render_instant(latest_instant),
         "record": latest,
     }
-    if args.value_key:
-        result["selected_value"] = get_key_path(latest, args.value_key)
+    if args.value_key or args.property_key:
+        result["selected_value"] = get_key_path(latest, args.value_key or args.property_key)
 
     print(json.dumps(result, indent=2))
     return 0
@@ -220,13 +282,18 @@ def cmd_last_known(args: argparse.Namespace) -> int:
 
 def cmd_offline(args: argparse.Namespace) -> int:
     payload = load_json(args.input)
-    now = parse_time(args.now) if args.now else datetime.now(timezone.utc)
+    now = observation_instant(args.now) if args.now else (datetime.now(timezone.utc), "")
     if now is None:
         raise SystemExit("--now must be ISO8601")
-    if not math.isfinite(args.threshold_minutes) or args.threshold_minutes < 0:
+    if (not args.threshold_minutes.is_finite()
+            or not math.isfinite(float(args.threshold_minutes)) or args.threshold_minutes < 0):
         raise SystemExit("--threshold-minutes must be a finite non-negative number")
-    threshold_seconds = args.threshold_minutes * 60.0
-    latest_by_device: Dict[str, datetime] = {}
+    with localcontext() as ctx:
+        ctx.prec = len(args.threshold_minutes.as_tuple().digits) + 3
+        ctx.Emin = MIN_EMIN
+        ctx.Emax = MAX_EMAX
+        threshold_seconds = args.threshold_minutes * 60
+    latest_by_device: Dict[str, Tuple[datetime, str]] = {}
     records_total = 0
     records_evaluated = 0
     records_skipped = 0
@@ -236,14 +303,8 @@ def cmd_offline(args: argparse.Namespace) -> int:
         records_total += 1
         device_id = get_key_path(record, args.device_key)
         last_seen_raw = get_key_path(record, args.timestamp_key)
-        last_seen = parse_time(last_seen_raw)
-        usable_device_id = (
-            isinstance(device_id, str) and bool(device_id.strip())
-        ) or (
-            not isinstance(device_id, bool)
-            and isinstance(device_id, (int, float))
-            and (isinstance(device_id, int) or math.isfinite(device_id))
-        )
+        last_seen = observation_instant(last_seen_raw)
+        usable_device_id = usable_identifier(device_id)
         is_future = last_seen is not None and last_seen > now
         if not usable_device_id or last_seen is None or is_future:
             records_skipped += 1
@@ -258,13 +319,13 @@ def cmd_offline(args: argparse.Namespace) -> int:
 
     offline_devices: List[Dict[str, Any]] = []
     for device_key, last_seen in latest_by_device.items():
-        age_seconds = (now - last_seen).total_seconds()
+        age_seconds = elapsed_seconds(now, last_seen)
         if age_seconds >= threshold_seconds:
             offline_devices.append(
                 {
                     "device_id": device_key,
-                    "last_seen": last_seen.isoformat(),
-                    "minutes_since_seen": round(age_seconds / 60.0, 2),
+                    "last_seen": render_instant(last_seen),
+                    "minutes_since_seen": round(float(age_seconds / 60), 2),
                 }
             )
 
@@ -275,8 +336,9 @@ def cmd_offline(args: argparse.Namespace) -> int:
         else "complete"
     )
     result = {
-        "evaluated_at": now.isoformat(),
-        "threshold_minutes": args.threshold_minutes,
+        "evaluated_at": render_instant(now),
+        "threshold_minutes": float(args.threshold_minutes),
+        "threshold_minutes_exact": str(args.threshold_minutes),
         "offline_count": len(offline_devices),
         "offline_devices": offline_devices,
         "coverage": {
@@ -340,6 +402,8 @@ def cmd_telemetry_template(args: argparse.Namespace) -> int:
 def main() -> int:
     args = parse_args()
     if args.command == "last-known":
+        if args.property_key is not None and not args.property_key.strip():
+            raise SystemExit("--property-key must be nonblank")
         has_key = args.device_key is not None
         has_id = args.device_id is not None
         if has_key != has_id or (has_key and (not args.device_key.strip() or not args.device_id.strip())):

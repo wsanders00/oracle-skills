@@ -7,7 +7,7 @@ cd "$ROOT_DIR"
 
 echo "Scanning for obvious secret and internal-provenance patterns..."
 
-if MATCHES="$(rg -n --hidden \
+if MATCHES="$(rg --files-with-matches --hidden \
   --glob '!.git' \
   --glob '!/tests/redaction_scan.sh' \
   '(/Users/[^[:space:]]+|/home/[^[:space:]]+|dashboard\.localhost|Local pre-PR|pre-PR|IAM_PASSWORD=|IAM_APP_CLIENT_SECRET=|^[[:space:]]*-----BEGIN (RSA |EC |OPENSSH |)PRIVATE KEY-----|ocid1\.(vaultsecret|certificate|user|tenancy)\.oc1\.|idcscs-|refresh_token|client_secret)' .)"; then

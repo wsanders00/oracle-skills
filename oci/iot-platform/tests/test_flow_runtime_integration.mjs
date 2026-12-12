@@ -48,8 +48,8 @@ const expectFailure = async (name, mutate, expectedPattern, managedSource = fals
     failure = `${error.stdout ?? ""}\n${error.stderr ?? ""}`;
   }
   assert.ok(failure, `${name}: portable validator unexpectedly passed`);
-  if (name === "self-masked-managed-device-authentication") {
-    assert.match(failure, expectedPattern, `${name}: independent managed source anchor did not reject corruption`);
+  if (name === "self-masked-managed-device-authentication" || name === "self-masked-batch-microseconds" || name === "self-masked-flow-412-request-state") {
+    assert.match(failure, expectedPattern, `${name}: independent anchor did not reject corruption`);
     return;
   }
   const expectedOrIntegrity = new RegExp(`(?:${expectedPattern.source})|(?:executable integrity mismatch)`, expectedPattern.flags.replace(/[gy]/g, ""));
@@ -511,28 +511,50 @@ try {
     await writeFile(fixturePath, `${JSON.stringify(fixture, null, 2)}\n`, "utf8");
   }, /hardcoded bounded delivery terminal contract failed/);
 
+  await expectFailure("self-masked-flow-412-request-state", async (target) => {
+    const verifierPath = packagePath(target, "scripts/verify-runtime.mjs");
+    const original = await readFile(verifierPath, "utf8");
+    const verifier = original.replace(
+      'if (response?.status === 412) {\n    return { decision: "abort", retry: false, requestSent: true, effectiveState: "unknown", requiresFreshReadAndReview: true };',
+      'if (response?.status === 412) {\n    return { decision: "abort", retry: false, requestSent: false, effectiveState: "unchanged" };'
+    );
+    assert.notEqual(verifier, original, "flow 412 mutation anchor was not found");
+    await writeFile(verifierPath, verifier, "utf8");
+    const fixturePath = packagePath(target, "assets/runtime/flow-document-cases.json");
+    const fixture = JSON.parse(await readFile(fixturePath, "utf8"));
+    fixture.cases.find(({ caseId }) => caseId === "matching-flow-etag-then-http-412").expected = {
+      decision: "abort", retry: false, requestSent: false, effectiveState: "unchanged"
+    };
+    await writeFile(fixturePath, `${JSON.stringify(fixture, null, 2)}\n`, "utf8");
+    const validatorPath = resolve(target, validatorRel);
+    const validator = await readFile(validatorPath, "utf8");
+    const oldHash = createHash("sha256").update(original).digest("hex");
+    const newHash = createHash("sha256").update(verifier).digest("hex");
+    await writeFile(validatorPath, validator.replace(oldHash, newHash), "utf8");
+  }, /HTTP 412 after matching flows preflight must record a sent request and require fresh review/);
+
   await expectFailure("self-masked-batch-microseconds", async (target) => {
     const verifierPath = packagePath(target, "scripts/verify-workflows.mjs");
-    let verifier = await readFile(verifierPath, "utf8");
-    verifier = verifier.replace("const milliseconds = micros / 1000n;", "const milliseconds = micros;");
+    const original = await readFile(verifierPath, "utf8");
+    let verifier = original.replace("String(micros % 1000n)", "String(0)");
     verifier = verifier.replace(
-      'assert.equal(parseTimestamp("1768485600000000"), "2026-01-15T14:00:00.000Z");',
-      'assert.equal(parseTimestamp("1768485600000000"), "+058011-01-29T08:00:00.000Z");'
+      'assert.equal(parseTimestamp("1768485600000001"), "2026-01-15T14:00:00.000001Z");',
+      'assert.equal(parseTimestamp("1768485600000001"), "2026-01-15T14:00:00.000000Z");'
     );
     await writeFile(verifierPath, verifier, "utf8");
+    // Update the disposable copy's pin so this case exercises the independent time check.
+    const validatorPath = resolve(target, validatorRel);
+    const validator = await readFile(validatorPath, "utf8");
+    const oldHash = createHash("sha256").update(original).digest("hex");
+    const newHash = createHash("sha256").update(verifier).digest("hex");
+    await writeFile(validatorPath, validator.replace(oldHash, newHash), "utf8");
     const fixturePath = packagePath(target, "assets/batch/batch-ingestion-cases.json");
     const fixture = JSON.parse(await readFile(fixturePath, "utf8"));
-    for (const testCase of fixture.cases) {
-      for (const row of testCase.expected.rows ?? []) {
-        if (row.sourceTime !== "2026-01-15T14:00:00.000Z" || !testCase.objectBytesBase64) continue;
-        const decoded = Buffer.from(testCase.objectBytesBase64, "base64").toString("utf8");
-        if (!decoded.includes("1768485600000000")) continue;
-        row.sourceTime = "+058011-01-29T08:00:00.000Z";
-        const payload = JSON.parse(row.payload);
-        payload.time = row.sourceTime;
-        row.payload = JSON.stringify(payload);
-      }
-    }
+    const row = fixture.cases.find(({ name }) => name === "numeric timestamp boundary").expected.rows[0];
+    row.sourceTime = "2026-01-15T14:00:00.000000Z";
+    const payload = JSON.parse(row.payload);
+    payload.time = row.sourceTime;
+    row.payload = JSON.stringify(payload);
     await writeFile(fixturePath, `${JSON.stringify(fixture, null, 2)}\n`, "utf8");
   }, /hardcoded microsecond timestamp contract failed/);
 
@@ -961,7 +983,7 @@ try {
     await writeFile(path, `${value}\n[synthetic](linked-directory/guide.md)\n`, "utf8");
   }, /link escaping the installable skill/);
 
-  assert.equal(negativeRegressionCount, 84, "inherited negative regression inventory changed without an explicit count update");
+  assert.equal(negativeRegressionCount, 85, "negative regression inventory changed without an explicit count update");
   assert.equal(integratedCaseCount, 11, "integrated case inventory changed without an explicit count update");
   assert.equal(managedTargetRegressionCount, 2, "managed target-selection regression inventory changed without an explicit count update");
   assert.equal(refreshRegressionCount, 7, "sample refresh negative inventory changed");

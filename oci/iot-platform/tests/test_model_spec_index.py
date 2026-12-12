@@ -71,6 +71,13 @@ def guard(event, args):
             raise RuntimeError("read outside selected inputs forbidden")
 sys.addaudithook(guard)
 sys.argv = [str(helper)] + policy["arguments"]
+if policy["enum_test_limits"] is not None:
+    # Keep the production CLI and audit guard, with small in-process budgets.
+    main = runpy.run_path(str(helper))["main"]
+    visits, size = policy["enum_test_limits"]
+    main.__globals__["MAX_VISITS"] = visits
+    main.__globals__["MAX_EXPANDED_ENUM_BYTES"] = size
+    sys.exit(main())
 runpy.run_path(str(helper), run_name="__main__")
 ''', encoding="utf-8")
 
@@ -91,9 +98,10 @@ runpy.run_path(str(helper), run_name="__main__")
         helper.write_bytes(HELPER.read_bytes())
         return helper
 
-    def run_index(self, inputs, *options, outputs=(), helper=HELPER):
+    def run_index(self, inputs, *options, outputs=(), helper=HELPER, enum_test_limits=None):
         policy = {"helper": str(helper), "inputs": [str(path) for path in inputs],
                   "outputs": [str(path) for path in outputs],
+                  "enum_test_limits": enum_test_limits,
                   "libraries": [str(Path(os.__file__).resolve().parent), sys.prefix, sys.base_prefix],
                   "arguments": [str(path) for path in inputs] + list(options)}
         env = {"PATH": "/usr/bin:/bin", "LC_ALL": "C", "LANG": "C", "TZ": "UTC",
@@ -381,6 +389,27 @@ runpy.run_path(str(helper), run_name="__main__")
         out = self.catalog(self.run_index([source]), 2)
         self.assertTrue(out["coverage"]["truncated"])
         self.assertLessEqual(len(out["records"]), 10000)
+
+    def test_reused_enum_consumes_visits_and_encoded_bytes_on_every_expansion(self):
+        members = [{"name": "open", "value": "door"}, {"name": "closed", "value": "é" * 30}]
+        enum = {"@id": READING, "@type": "Enum", "valueSchema": "string",
+                "enumValues": [{"name": item["name"], "enumValue": item["value"]} for item in members]}
+        source = self.export("enum.json", interface(contents=[telemetry("first", READING),
+                                                              telemetry("second", READING)], schemas=[enum]))
+        size = sum(len(json.dumps(item, ensure_ascii=True, separators=(",", ":"))) for item in members)
+        # One interface visit, then five visits per record (reference, schema,
+        # value type and two members). Both limits are inclusive.
+        full = self.catalog(self.run_index([source], enum_test_limits=(11, 2 * size)))
+        self.assertFalse(full["coverage"]["truncated"])
+        self.assertEqual([row["schema"]["values"] for row in full["records"]], [members, members])
+        for limits, issue in (((10, 2 * size), "schema_traversal_limit_exceeded"),
+                              ((11, 2 * size - 1), "enum_expansion_byte_limit_exceeded")):
+            with self.subTest(limits=limits):
+                partial = self.catalog(self.run_index([source], enum_test_limits=limits), 2)
+                self.assertTrue(partial["coverage"]["truncated"])
+                self.assertEqual([item["code"] for item in partial["issues"]], [issue])
+                self.assertEqual([row["name"] for row in partial["records"]], ["first"])
+                self.assertEqual(partial["records"][0]["schema"]["values"], members)
 
     def test_conflicting_named_schemas_do_not_resolve_arbitrarily(self):
         first = interface(SENSOR, [telemetry("reading", READING)], schemas=[{
