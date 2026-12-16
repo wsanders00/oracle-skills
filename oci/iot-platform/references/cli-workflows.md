@@ -147,6 +147,11 @@ provides selected-input/name search, not complete domain coverage.
 
 ## Read-First Discovery
 
+For a single service page, omit `--limit` and `--all`. An item limit can make
+the CLI follow tokens internally, including on empty pages. Use a CLI profile
+without defaults for pagination or extra list filters. To continue explicitly,
+supply the returned `opc-next-page` token with `--page`.
+
 List the domain:
 
 ```bash
@@ -165,7 +170,6 @@ the installed CLI's `--help` output:
 oci "${OCI_CLI_GLOBAL_ARGS[@]}" iot --region <oci_region> domain-group list \
   --compartment-id <target_compartment_ocid> \
   --lifecycle-state ACTIVE \
-  --limit 100 \
   --output json
 ```
 
@@ -175,7 +179,6 @@ List active digital twin instances with a bounded first page:
 oci "${OCI_CLI_GLOBAL_ARGS[@]}" iot --region <oci_region> digital-twin-instance list \
   --iot-domain-id <iot_domain_ocid> \
   --lifecycle-state ACTIVE \
-  --limit 100 \
   --output json
 ```
 
@@ -185,7 +188,6 @@ List active models:
 oci "${OCI_CLI_GLOBAL_ARGS[@]}" iot --region <oci_region> digital-twin-model list \
   --iot-domain-id <iot_domain_ocid> \
   --lifecycle-state ACTIVE \
-  --limit 100 \
   --output json
 ```
 
@@ -195,7 +197,6 @@ List active adapters:
 oci "${OCI_CLI_GLOBAL_ARGS[@]}" iot --region <oci_region> digital-twin-adapter list \
   --iot-domain-id <iot_domain_ocid> \
   --lifecycle-state ACTIVE \
-  --limit 100 \
   --output json
 ```
 
@@ -286,7 +287,8 @@ what was its latest reading? Show me how you know.”
 Use the operator's selected `IOT_DOMAIN_ID`, its `OCI_REGION`, and the Bash
 signer options above. Run the recipe from the skill directory with Bash,
 Python 3 and jq installed. Set independent page budgets for adapter and gateway
-scans; every page, including an empty one, consumes its scan's budget. The
+scans. Keep pagination options out of CLI defaults and signer arguments.
+Every page, including an empty one, consumes its scan's budget. The
 instance list has no adapter-ID filter, so jq joins on the exact adapter ID.
 A similar twin name or shared model proves no association.
 
@@ -664,10 +666,10 @@ filtered-list miss, a transitional state, a failed work request, or an ambiguous
 authorization/not-found response leaves cleanup unresolved; dependent teardown
 must wait.
 
-Worked case: the active instance list is empty, but GET for the deleted target
-OCID still returns `DELETING`. Cleanup is pending, even if the delete was
-accepted. Wait for the applicable work request to succeed and the exact target
-to reach a documented deleted/gone outcome before deleting its adapter.
+Worked case: the active instance list is empty, but GET for the exact target
+OCID still returns `ACTIVE`. Keep its adapter and model. Cleanup is unresolved
+until the applicable work request succeeds and the exact read confirms a
+documented deleted or gone outcome.
 
 ## Sources
 

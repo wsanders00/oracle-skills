@@ -1,8 +1,8 @@
 # Example: select managed nodes and gate sample details
 
-An Oracle scenario shows an Object Storage download node followed by a
-Notifications publication node. That diagram establishes the workflow role,
-not that either node is installed in a particular managed runtime.
+Oracle's batch scenario uses Object Storage download. Its monitoring scenario
+publishes to Notifications. Verify both roles in the selected runtime before
+using them together.
 
 Use the [managed target selection](../references/node-reference.md#managed-target-selection)
 route before selecting implementation details:

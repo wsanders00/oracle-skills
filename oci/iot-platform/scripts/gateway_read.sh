@@ -17,8 +17,9 @@ _iot_scan_gateway_candidates() {
   printf '[]\n' >"$GATEWAY_TASK_DIR/matches.json" || return 2
   while [ "$pages" -lt "$budget" ]; do
     pages=$((pages + 1))
+    # --limit and --all can follow page tokens inside the CLI, hiding empty pages.
     if ! oci "${OCI_CLI_GLOBAL_ARGS[@]}" --region "$OCI_REGION" iot "$kind" list \
-        --iot-domain-id "$IOT_DOMAIN_ID" "${filters[@]}" --limit 100 \
+        --iot-domain-id "$IOT_DOMAIN_ID" "${filters[@]}" \
         "${page_args[@]}" --output json >"$GATEWAY_TASK_DIR/page.json" \
         2>"$GATEWAY_TASK_DIR/service.error"; then
       reason=read_failed; break

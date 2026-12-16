@@ -37,7 +37,8 @@ credential, adapter, or permitted module is absent.
 
 Before replacement:
 
-1. Retrieve the current complete document and its current resource ETag.
+1. Retrieve the complete document and its ETag from the flows GET. Keep
+   the runtime metadata ETag separate. Stop if the flows ETag is missing.
 2. Save a point-in-time backup outside the runtime and record runtime OCID,
    version, retrieval time, reason, and a checksum. Restrict backup access.
 3. Review tabs, wires, config-node references, node/module versions, schedules,
@@ -125,9 +126,9 @@ evidence that an update succeeded.
 
 | Claim ID | Owner | Source IDs / anchor | Sensitivity | Recheck |
 | --- | --- | --- | --- | --- |
-| `FR-FLOWS-001` | this reference | `O1`, `S10`, `C2`, `C3` — editor import destinations; get/replace complete flows | mutable service | implementation, promotion, and before replacement guidance |
+| `FR-FLOWS-001` | this reference | `O3`, `S10`, `C2`, `C3` — editor import destinations; get/replace complete flows | mutable service | implementation, promotion, and before replacement guidance |
 | `FR-CONCURRENCY-001` | this reference | `C15` — conditional flows replacement (`if-match`) | mutable CLI/API | implementation, promotion, and before live use |
-| `FR-EDITOR-001` | this reference | `O1`, `S10` — SSO, roles, sessions, collaboration, Deploy, import destinations | mutable service | implementation, promotion, and at least every 90 days |
+| `FR-EDITOR-001` | this reference | `O3`, `S10` — SSO, roles, sessions, collaboration, Deploy, import destinations | mutable service | implementation, promotion, and at least every 90 days |
 
 ### Live gate
 

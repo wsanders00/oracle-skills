@@ -363,10 +363,23 @@ try {
     await writeFile(path, "-----BEGIN PRIVATE KEY-----\nnot-a-key\n-----END PRIVATE KEY-----\n", "utf8");
   }, /forbidden live or secret material|unsupported file extension/i);
 
-  await expectFailure("quoted-json-credential", async (target) => {
-    const path = packagePath(target, "assets/quoted-credential.json");
-    await writeFile(path, '{"password":"SYNTHETIC_REVIEW_VALUE_NOT_A_SECRET"}\n', "utf8");
-  }, /forbidden live or secret material/i);
+  // A rejection alone is insufficient. Never attach captured output to a failed assertion.
+  for (const file of ["assets/quoted-credential.json", "SKILL.md"]) {
+    const target = await makeCopy(file === "SKILL.md" ? "parent-credential" : "quoted-json-credential");
+    const canary = "SYNTHETIC_REVIEW_VALUE_NOT_A_SECRET";
+    const path = file === "SKILL.md" ? resolve(target, file) : packagePath(target, file);
+    await writeFile(path, JSON.stringify({ password: canary }), "utf8");
+    await assert.rejects(runValidator(target), (error) => {
+      for (const stream of [error.stdout, error.stderr]) {
+        assert.equal(typeof stream, "string");
+        assert.equal(stream.includes(canary), false, "validator disclosed the synthetic credential");
+      }
+      assert.ok(error.stderr.includes(file + " contains forbidden live or secret material"),
+        "validator must report the filename and reason");
+      return true;
+    });
+    negativeRegressionCount += 1;
+  }
 
   await expectFailure("unreferenced-unknown-binary", async (target) => {
     const path = packagePath(target, "assets/unreferenced.bin");
@@ -983,7 +996,7 @@ try {
     await writeFile(path, `${value}\n[synthetic](linked-directory/guide.md)\n`, "utf8");
   }, /link escaping the installable skill/);
 
-  assert.equal(negativeRegressionCount, 85, "negative regression inventory changed without an explicit count update");
+  assert.equal(negativeRegressionCount, 86, "negative regression inventory changed without an explicit count update");
   assert.equal(integratedCaseCount, 11, "integrated case inventory changed without an explicit count update");
   assert.equal(managedTargetRegressionCount, 2, "managed target-selection regression inventory changed without an explicit count update");
   assert.equal(refreshRegressionCount, 7, "sample refresh negative inventory changed");

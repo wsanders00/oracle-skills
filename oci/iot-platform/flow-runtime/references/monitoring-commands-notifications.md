@@ -23,6 +23,12 @@ illustrative record shape is:
 }
 ```
 
+Oracle's scenario selects mapped Boiler twins and pressure above 100. Its
+queue subscriber name joins the domain short ID, runtime short ID and
+`SUBSCRIBER` with single underscores, all uppercase. Schema setup registers
+the subscriber. Importing a flow does not create it. The offline example
+uses HVAC temperature at or above 70 to illustrate a different rule.
+
 In Oracle's scenario, normalized events expose `digitalTwinInstanceId`,
 `contentPath`, `value`, and `timeObserved`. The compact fixture aliases these
 to `twinId`, `metrics`, and `sourceTime` so the identity/threshold function
@@ -48,9 +54,14 @@ dequeue NORMALIZED_DATA -> identity/filter/threshold -> send command
 
 Treat command request and status response as separate contracts. Preserve the
 normalized source record's `recordId` in a separate `sourceRecordId` context
-field. The Send Command node returns only a distinct
-`rawCommandDataRecordId`; do not invent an accepted/rejected send status. The
-SQL status query binds that returned command ID under the SQL placeholder name
+field before sending. The scenario (`C12`) and fixture use
+`msg.rawCommandDataRecordId`. The [managed node reference](https://docs.oracle.com/en-us/iaas/Content/internet-of-things/flow-runtime-node-reference.htm)
+(`O1`) documents `msg.recordId` when the service supplies it. Check which
+field the selected node sets. Map only a verified command ID to the polling
+step. Stop if its origin is unclear or the command IDs disagree. Never use a
+leftover input ID as a fallback or infer a send status from an ID.
+
+The SQL status query binds that returned command ID under the SQL placeholder name
 `recordId` and must query `RAW_COMMAND_DATA` with `WHERE ID = :recordId`.
 Compare every returned status row's `ID` with the bound command ID. A missing
 command ID or a missing/mismatched status ID is `bad-response`, not a successful
@@ -63,8 +74,12 @@ from queue selection and from the device-side subscriber. Carry both
 formatting so an alert can identify the triggering normalized event and the
 command record independently.
 
-The SQL node's bind contract is explicit (the domain short ID remains a
-placeholder):
+The fixture uses this delivery-only query with a placeholder domain short ID.
+The [database schema](https://docs.oracle.com/en-us/iaas/Content/internet-of-things/iot-domain-database-schema.htm)
+lists the delivery statuses. For the Boiler scenario, also retrieve the reset
+result from the device response as shown in `C12`. Report a successful reset
+only when `DELIVERY_STATUS` is `COMPLETED` and `RESET_RESULT` is `SUCCESS`.
+The fixture does not establish that application outcome.
 
 ```sql
 SELECT ID, DELIVERY_STATUS, TIME_FINISHED
@@ -72,7 +87,7 @@ SELECT ID, DELIVERY_STATUS, TIME_FINISHED
  WHERE ID = :recordId
 ```
 
-Bind variable `recordId` from the message property `rawCommandDataRecordId`.
+In the scenario and fixture, bind `recordId` from `rawCommandDataRecordId`.
 This SQL bind name is deliberately separate from both the source event's
 `recordId` and the command record's message property. Never bind the normalized
 source `recordId` to this query.

@@ -55,7 +55,7 @@ service guarantee.
 | Oracle sample package | `iot-subscribe` | sample-package | device-side MQTTS session | `S4` at pinned `0.8.0` commit; target palette gate required |
 | Oracle sample package | `oci-config` | sample-package | OCI SDK/API authentication | `S4` at pinned `0.8.0` commit; target palette gate required |
 | Oracle sample package | `iot-send-command` | sample-package | OCI SDK/API authentication | `S4` at pinned `0.8.0` commit; target palette gate required |
-| Oracle scenario | Object Storage download/upload role | official-scenario | runtime resource principal and Object Storage policy | `C11`; node installation, policy, and reachability are live-only |
+| Oracle scenario | Object Storage download role | official-scenario | runtime resource principal and Object Storage policy | `C11`; node installation, policy, and reachability are live-only |
 | Oracle scenario | Notifications publication role | official-scenario | runtime resource principal and Notifications policy | `C12`; topic existence and subscriber delivery are live-only |
 | Optional package role | ORDS, digital-twin content/relationship, Logging, or Log Analytics | sample-package / compatibility-gated | selected package auth configuration | `S4`; immutable revision and target palette inspection required |
 
@@ -266,14 +266,13 @@ rules). It must not be silently replaced by an optional ORDS poller.
 `C11` establishes the batch workflow role, not a guaranteed palette node. A
 download contract resolves a namespace, bucket, object name, and (if the node
 supports it) a file path. Download success must precede sequential-index
-advance. A failed, missing, or malformed object leaves the index unchanged and
-routes to the selected error/Catch path.
+advance. A missing or failed download leaves the index unchanged. A CSV error
+after download has its own recovery path because the index may have advanced.
 
-The node output is commonly a Buffer for object bytes. Choose an encoding
-explicitly (for example, UTF-8) before text/CSV parsing and retain metadata
-such as object name, size, ETag, or request ID only when the selected node
-actually returns it. Upload is a separate operation: resolve the destination
-object and content, and treat service acceptance as the upload result. Neither
+`C11` selects Text with UTF-8 encoding. Send that text directly to CSV.
+Decode bytes only if the selected node actually returns binary output.
+Retain only metadata the node supplies. Upload is a separate managed operation
+documented in `O1`. Resolve the destination and content before upload. Neither
 download nor upload proves device-host publication, adapter normalization,
 database persistence, or subscriber delivery.
 

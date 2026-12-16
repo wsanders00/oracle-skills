@@ -25,6 +25,15 @@ MAX_REFERENCE_HOPS = 16
 MAX_RECORDS = 10_000
 MAX_VISITS = 50_000
 MAX_EXPANDED_ENUM_BYTES = 8 * 1024 * 1024
+MAX_CATALOG_BYTES = 16 * 1024 * 1024
+# Covers the fixed envelope, bounded counters, final limit issue and newline.
+CATALOG_RESERVE = 1024
+CATALOG_JSON = json.JSONEncoder(ensure_ascii=True, separators=(",", ":"))
+
+
+class CatalogLimit(Exception):
+    """Stop traversal without discarding already completed catalog entries."""
+
 
 DTMI_RE = re.compile(r"^dtmi:[A-Za-z][A-Za-z0-9_]*(?::[A-Za-z][A-Za-z0-9_]*)*;[1-9][0-9]{0,8}(?:\.[1-9][0-9]{0,5})?$")
 DTMI_MAX_LENGTH = 128
@@ -138,10 +147,22 @@ class Catalog:
         self.bytes_total = 0
         self.visits = 0
         self.expanded_enum_bytes = 0
+        self.remaining_bytes = MAX_CATALOG_BYTES - CATALOG_RESERVE
+        self.filters: Dict[str, Any] = {}
         self.visit_limit_reported = False
         self.records: List[Dict[str, Any]] = []
         self.record_by_identity: Dict[Tuple[str, str, Tuple[str, ...], str], Dict[str, Any]] = {}
         self.conflicted_records = set()
+
+    def charge(self, item: Dict[str, Any]) -> None:
+        # One byte per ASCII character, plus a possible comma. No refunds
+        # when a retained entry is later filtered out or removed.
+        remaining = self.remaining_bytes - 1
+        for chunk in CATALOG_JSON.iterencode(item):
+            remaining -= len(chunk)
+            if remaining < 0:
+                raise CatalogLimit
+        self.remaining_bytes = remaining
 
     def issue(self, code: str, source: Optional[str] = None, **safe_fields: Any) -> None:
         item: Dict[str, Any] = {"code": code}
@@ -151,6 +172,7 @@ class Catalog:
             value = safe_fields.get(key)
             if value is not None:
                 item[key] = value
+        self.charge(item)
         self.issues.append(item)
 
     def read_inputs(self) -> None:
@@ -208,6 +230,7 @@ class Catalog:
                 continue
             self.bytes_total += len(raw)
             source = {"path": display_path, "sha256": hashlib.sha256(raw).hexdigest(), "bytes": len(raw)}
+            self.charge(source)
             self.sources.append(source)
             try:
                 text = raw.decode("utf-8")
@@ -497,7 +520,9 @@ class Catalog:
             return
         previous = self.record_by_identity.get(identity)
         if previous is not None:
-            if canonical(previous) == canonical(record):
+            # Compare against the already budgeted record without rendering
+            # either schema. Only the diagnostic adds bytes for a duplicate.
+            if previous == record:
                 self.duplicate_count += 1
                 self.issue("duplicate_telemetry", source, model_id=model_id,
                            interface_id=interface_id, component_path=list(component_path), name=name)
@@ -516,6 +541,7 @@ class Catalog:
                 self.issue("record_limit_exceeded", source, model_id=model_id,
                            interface_id=interface_id, component_path=list(component_path), name=name)
             return
+        self.charge(record)
         self.record_by_identity[identity] = record
         self.records.append(record)
 
@@ -588,7 +614,10 @@ class Catalog:
             if self.truncated:
                 break
 
-    def build(self) -> Dict[str, Any]:
+    def collect(self) -> None:
+        filters = {"model": self.args.model, "name": self.args.name}
+        self.charge(filters)
+        self.filters = filters
         self.read_inputs()
         roots = sorted(self.definitions)
         if self.args.model:
@@ -597,6 +626,13 @@ class Catalog:
             if self.truncated:
                 break
             self.traverse_interface(model_id, model_id, [], (), 0)
+
+    def build(self) -> Dict[str, Any]:
+        try:
+            self.collect()
+        except CatalogLimit:
+            self.truncated = True
+            self.issues.append({"code": "catalog_byte_limit_exceeded"})
         records = [record for record in self.records
                    if not self.args.name or self.args.name.casefold() in record["name"].casefold()]
         records.sort(key=lambda row: (
@@ -606,7 +642,7 @@ class Catalog:
             "catalog_version": 1,
             "created_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
             "source_freshness": "unknown",
-            "filters": {"model": self.args.model, "name": self.args.name},
+            "filters": self.filters,
             "sources": self.sources,
             "coverage": {
                 "selected_files": self.selected_files,
@@ -670,7 +706,7 @@ def main() -> int:
     args = parse_args()
     catalog = Catalog(args)
     result = catalog.build()
-    rendered = json.dumps(result, indent=2, ensure_ascii=False) + "\n"
+    rendered = CATALOG_JSON.encode(result) + "\n"
     if args.output:
         skill_root = Path(__file__).resolve().parents[1]
         if skill_root.name == "iot-platform" and skill_root.parent.name == "oci":

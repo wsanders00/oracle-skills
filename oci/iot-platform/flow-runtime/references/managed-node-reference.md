@@ -66,8 +66,8 @@ universal implementation schema.
 | `db-connection` / Database connection | managed documented | config node; downstream DB nodes use the shared connection | configured Oracle Database connection | Connection failure is node/runtime evidence; no message acknowledgement implied |
 | `begin transaction` | managed documented | `msg` → same `msg` plus transaction/connection context | Database connection | Acquires connection and begins transaction; failure routes to node error path |
 | `end transaction` | managed documented | `msg` → same `msg` after commit or rollback | Database connection/transaction context | Commits or rolls back and releases connection; commit is not an external delivery ack |
-| `enqueue` | managed documented | `msg` → queue submission result/continuation | Database connection and configured transactional event queue | Enqueue participates in selected transaction; distinguish accepted, rollback, and error |
-| `dequeue` | managed documented | queue read → message or empty result | Database connection and configured queue | Empty is a valid no-work result; do not treat it as a failed dequeue |
+| `enqueue` | managed documented | `msg` → queue submission result/continuation | Database connection and configured transactional event queue | Transactional enqueue joins the managed transaction. Auto-commit writes independently. |
+| `dequeue` | managed documented | queue read → message or empty result | Database connection and configured queue | Empty means no work. Continuous mode commits before downstream processing. Use a managed transaction for rollback protection. |
 | `sql` | managed documented | SQL request in `msg` → rows/result/error | Database connection | SQL side effects depend on transaction ownership; define commit/rollback explicitly |
 | `iot-config` / IoT Device | managed documented | device MQTT configuration | Device Basic or certificate authentication, MQTTS port 8883 | Separate from OCI request signing |
 | `oci-config` / OCI Config | managed documented | shared OCI signer | Prefer Flow Runtime Resource Principal with least required IAM permissions | Operator/editor credentials are separate |
@@ -146,7 +146,7 @@ delivery.
 | `FR-NODES-001` | this reference | `O1`, `O7`/`S4` — managed palette and pinned Oracle package reference | target-specific | inspect selected runtime/version/palette; keep exact-revision behavior separate from target availability |
 | `FR-DB-001` | this reference | `O1` — db-nodes inventory and transaction roles | target-specific | inspect target palette/version and selected database contract |
 | `FR-IOT-NODES-001` | this reference | `O1`, `S4` — OCI Config, telemetry, subscribe, command roles | target-specific | inspect target palette/version and auth policy for every live use |
-| `FR-SCENARIO-NODES-001` | this reference | `C11`, `C12` — Object Storage and Notifications scenario roles | scenario/target-specific | recheck scenario and target palette before live use |
+| `FR-SCENARIO-NODES-001` | this reference | `C11`, `C12`, `O1` — Object Storage and Notifications scenario roles | scenario/target-specific | recheck scenario and target palette before live use |
 
 ## Live gate
 

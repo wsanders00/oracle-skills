@@ -1,8 +1,8 @@
 # Example: offline batch ingestion
 
-This example mirrors the documented Object Storage scenario with a fake
-download stage. It is an offline contract, not an Object Storage client or a
-claim that the selected Flow Runtime has that scenario node.
+Oracle's [batch scenario](../references/batch-ingestion.md) requests UTF-8
+text from Object Storage. This offline variant uses a fake binary download
+to illustrate decoding bytes once when a node returns binary data.
 
 ## Flow shape
 

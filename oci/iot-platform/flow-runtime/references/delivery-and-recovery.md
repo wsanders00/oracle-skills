@@ -69,7 +69,7 @@ commit, Notifications publication, or subscriber delivery.
 | Claim ID | Owner | Source IDs / anchor | Sensitivity | Recheck |
 | --- | --- | --- | --- | --- |
 | `FR-DELIVERY-001` | this reference | `O1`, `S4`, `N2`, `N4` — node messages and error boundaries | stable/target-specific | implementation and promotion; inspect selected node contract for live use |
-| `FR-RECOVERY-001` | this reference | `O1`, `O2`, `N3` — backup, interruption, persistence boundary | mutable service | implementation, promotion, and before recovery guidance |
+| `FR-RECOVERY-001` | this reference | `O2`, `O3`, `C2`, `C5`, `N3` — backup, interruption, persistence boundary | mutable service | implementation, promotion, and before recovery guidance |
 | `FR-EVIDENCE-001` | this reference | `O6`, `C6`, `C7`, `C8`, `C12` — layered diagnosis/ops evidence | mutable/target-specific | implementation, promotion, and target inspection for live use |
 
 ## Live gate

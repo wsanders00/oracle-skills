@@ -1,8 +1,9 @@
 # Source guide
 
-Use these primary sources to check OCI IoT and portable Node-RED claims. The
-mutable Oracle service and CLI sources used by the coverage contract were
-rechecked on 2026-09-16. That date does not guarantee current behavior.
+The 22 service, scenario and target-specific claims were reviewed against
+public documentation on 2026-12-15. The review covered their 27 existing
+sources and added the managed editor guide as `O3`. It covered public evidence
+only. The four separate release-specific claims retain their prior review dates.
 Recheck mutable service and CLI claims at promotion, at least every 90 days,
 and immediately before executable guidance. Recheck stable conceptual sources
 at promotion and at least every 180 days. Target region, runtime version,
@@ -18,9 +19,18 @@ Flow Runtime. Source IDs and claim ownership are recorded in the package-local
 
 ## OCI IoT
 
-The managed catalogue, November 10 release, limits overview and database
-privilege scenario were rechecked on 2026-11-17. Other source dates retain their
-own recorded scope; this refresh does not establish live target compatibility.
+The November 10 release and database privilege scenario were previously
+reviewed on 2026-11-17. The December review covered the following groups in
+the [coverage contract](../tests/coverage-contract.json).
+
+| Scope | Source IDs | Evidence and limits |
+| --- | --- | --- |
+| Runtime and effective configuration | O2, O5, C4, C5, C9, C13, C14, C16, S2 | Resource scope, regional and domain limits, caller permissions, full network replacement, private routes, mounts and resource ETags. Verify actual grants and reachability on the target. |
+| Editor, flows and recovery | O3, S10, C2, C3, C15, N3 | Editor sessions and import destinations differ from full synchronous replacement. Preserve a backup and the flows ETag. Local files and memory context can be lost on restart. |
+| Database, IoT and service nodes | O1, O7, S4 | Managed transaction roles, device MQTT versus OCI signing and the pinned sample package. A matching type name does not establish compatible behavior. |
+| Ingress and batch | S1, S2, C11 | External topics map to adapter topics. The batch example requests UTF-8 text directly. The offline byte conversion is an alternative for binary input. |
+| Monitoring, commands and notifications | C12, C17, O1 | The scenario polls the command record and checks the device result. Confirm command ID fields in the selected node. Topic acceptance alone cannot establish subscriber delivery. |
+| Delivery and diagnosis | O6, C6, C7, C8, N2, N4 | Messages, catchable errors, console logs, per-runtime metrics and lifecycle events provide distinct evidence. |
 
 - [Managed Flow Runtime node reference](https://docs.oracle.com/en-us/iaas/Content/internet-of-things/flow-runtime-node-reference.htm)
 - [November 10 Flow Runtime release](https://docs.oracle.com/en-us/iaas/releasenotes/internet-of-things/update-11102026.htm)

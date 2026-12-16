@@ -5,11 +5,11 @@
   "description": "Deterministic source-pinned Database/AQ and SQL contracts. Every database, queue, transaction, and SQL stage is a fake; cases classify source behavior and portable validation only.",
   "sourceClaimId": "FR-DB-AQ-DETAIL-001",
   "sourceEvidence": [
-    { "sourceId": "O1", "role": "managed editor Database/AQ role inventory", "observed": "2026-09-16", "immutableRef": null },
+    { "sourceId": "O1", "role": "managed editor Database/AQ role inventory", "observed": "2026-12-15", "immutableRef": null },
     { "sourceId": "O7", "role": "Oracle sample package release 0.8.0", "observed": "2026-10-22", "immutableRef": "cfcf58aa1a6b0139c23336c7ea5c75f81a4b45cb" },
     { "sourceId": "S4", "role": "Oracle sample node reference at release 0.8.0", "observed": "2026-10-22", "immutableRef": "cfcf58aa1a6b0139c23336c7ea5c75f81a4b45cb" },
-    { "sourceId": "N2", "role": "Node-RED message and payload conventions", "observed": "2026-09-11", "immutableRef": null },
-    { "sourceId": "N4", "role": "Node-RED Catch/error routing conventions", "observed": "2026-09-11", "immutableRef": null }
+    { "sourceId": "N2", "role": "Node-RED message and payload conventions", "observed": "2026-12-15", "immutableRef": null },
+    { "sourceId": "N4", "role": "Node-RED Catch/error routing conventions", "observed": "2026-12-15", "immutableRef": null }
   ],
   "contract": {
     "authentication": {

@@ -55,7 +55,7 @@ preserves the existing configuration; supplying an object replaces subnet and
 all NSGs/mounts represented by that object; passing `null` removes the network
 configuration. Therefore retrieve the current resource first, preserve every
 required NSG and mount in the candidate, and condition the resource update on
-the current resource ETag/`if-match` just as for flow replacement. The
+the runtime resource ETag using `if-match`. Keep the flows ETag separate. The
 `if-match` value must be present and exactly equal to the ETag from that
 retrieval; if the ETag is missing or the values differ, stop before sending a
 request (regardless of any locally simulated response). If the service returns
@@ -124,10 +124,10 @@ configuration checksum, and evidence timestamp without logging secrets.
 
 | Claim ID | Owner | Source IDs / anchor | Sensitivity | Recheck |
 | --- | --- | --- | --- | --- |
-| `FR-IAM-001` | this reference | `C9`, `O1` — calling principal, editor permissions, and OCI Config/resource principal | mutable service | implementation, promotion, and before live policy guidance |
+| `FR-IAM-001` | this reference | `C9`, `O1`, `O3` — calling principal, editor permissions, and OCI Config/resource principal | mutable service | implementation, promotion, and before live policy guidance |
 | `FR-NETWORK-001` | this reference | `C4`, `S2` — subnet/NSG and scenario connectivity | target-specific | inspect selected VCN, routes, NSGs, endpoints for every live use |
-| `FR-RESOURCE-CONCURRENCY-001` | this reference | `C16` — conditional resource update with current ETag/`if-match` | mutable CLI/API | implementation, promotion, and before live use |
-| `FR-STORAGE-001` | this reference | `C5`, `O2` — mounts, ephemeral local storage, schema access | mutable service | implementation, promotion, and at least every 90 days |
+| `FR-RESOURCE-CONCURRENCY-001` | this reference | `C16`, `C14` — conditional resource update with current ETag/`if-match` | mutable CLI/API | implementation, promotion, and before live use |
+| `FR-STORAGE-001` | this reference | `C5`, `O2`, `O3` — mounts, ephemeral local storage, schema access | mutable service | implementation, promotion, and at least every 90 days |
 | `FR-EFFECTIVE-STATE-001` | this reference | `C4`, `C5`, `C6`, `C7`, `C8` — config and operational evidence | mutable/target-specific | implementation, promotion, and target inspection for live use |
 
 ## Live gate

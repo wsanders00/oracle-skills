@@ -401,9 +401,16 @@ const iotDecision = (item) => {
     };
   }
   if (item.family === "object-storage") {
-    if (input.operation === "download" && input.download === "success") return { classification: "official-scenario", download: "success", index: input.initialIndex + 1, outputType: "Buffer", textEncoding: input.encoding, metadataPreserved: ["objectName", "etag"], acceptance: "object-storage-only", deviceHostPublication: "unknown" };
+    if (input.operation === "download" && input.download === "success") {
+      assert.equal(input.downloadOutput, "text", "batch scenario requires Text output");
+      assert.equal(input.encoding, "utf-8", "batch scenario requires UTF-8");
+      assert.equal(typeof input.payload, "string", "CSV input must already be text");
+      return { classification: "official-scenario", download: "success", index: input.initialIndex + 1, outputType: input.downloadOutput, textEncoding: input.encoding, acceptance: "object-storage-only", deviceHostPublication: "unknown" };
+    }
     if (input.operation === "download") return { classification: "official-scenario", download: "error", index: input.initialIndex, route: "Catch", reason: "advance only after download success" };
-    return { classification: "official-scenario", upload: "accepted", acceptance: "object-storage-only", deviceHostPublication: "not-proven" };
+    assert.equal(input.operation, "upload", "expected a separate managed upload case");
+    assert.equal(input.upload, "accepted", "only a successful upload establishes acceptance");
+    return { classification: "managed-documented", upload: "accepted", acceptance: "object-storage-only", deviceHostPublication: "not-proven" };
   }
   if (item.family === "notifications") return input.publish === "accepted" ? { classification: "official-scenario", publishResult: "accepted", messageId: input.messageId, subscriberDelivery: "unknown", route: "publication-accepted" } : { classification: "official-scenario", publishResult: "error", route: "Catch", subscriberDelivery: "not-attempted" };
   if (item.family === "optional-ords") {
@@ -436,6 +443,8 @@ const iotDecision = (item) => {
 
 for (const item of iot.cases) assert.deepEqual(iotDecision(item), item.expected, `${item.caseId}: IoT/OCI decision mismatch`);
 for (const sourceId of ["O7", "S4"]) assert.equal(iot.sourceEvidence.find((item) => item.sourceId === sourceId)?.immutableRef, sampleRevision, `IoT fixture ${sourceId} pin mismatch`);
+assert.equal(iot.contract.objectStorage.downloadOutput, "text", "batch download output changed");
+assert.equal(iot.contract.objectStorage.encoding, "utf-8", "batch encoding changed");
 assert.deepEqual(iot.contract.deviceMqtt.qos, [0, 1, 2], "IoT QoS contract mismatch");
 assert.equal(iot.contract.optionalExtensions.runtimeLoggingDistinct, true, "runtime and flow-originated logging must remain distinct");
 

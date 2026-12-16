@@ -416,7 +416,7 @@
       "id": "O1",
       "uri": "https://docs.oracle.com/en-us/iaas/Content/internet-of-things/flow-runtime-node-reference.htm",
       "kind": "public-documentation",
-      "observed_date": "2026-11-17",
+      "observed_date": "2026-12-15",
       "immutable_ref": null,
       "heading_or_fragment": "Shared Configuration Nodes; OCI IoT Nodes; OCI Services Nodes"
     },
@@ -424,28 +424,36 @@
       "id": "O2",
       "uri": "https://docs.oracle.com/en-us/iaas/Content/internet-of-things/flow-runtimes.htm",
       "kind": "public-documentation",
-      "observed_date": "2026-09-16",
+      "observed_date": "2026-12-15",
       "immutable_ref": null
+    },
+    {
+      "id": "O3",
+      "uri": "https://docs.oracle.com/en-us/iaas/Content/internet-of-things/node-red.htm",
+      "kind": "public-documentation",
+      "observed_date": "2026-12-15",
+      "immutable_ref": null,
+      "heading_or_fragment": "Editor access, collaboration, software updates and backups"
     },
     {
       "id": "O5",
       "uri": "https://docs.oracle.com/en-us/iaas/Content/internet-of-things/overview.htm",
       "kind": "public-documentation",
-      "observed_date": "2026-09-16",
+      "observed_date": "2026-12-15",
       "immutable_ref": null
     },
     {
       "id": "O6",
       "uri": "https://docs.oracle.com/en-us/iaas/Content/internet-of-things/troubleshooting.htm",
       "kind": "public-documentation",
-      "observed_date": "2026-09-16",
+      "observed_date": "2026-12-15",
       "immutable_ref": null
     },
     {
       "id": "O7",
       "uri": "https://github.com/oracle-samples/node-red-nodes/tree/cfcf58aa1a6b0139c23336c7ea5c75f81a4b45cb",
       "kind": "public-repository",
-      "observed_date": "2026-10-22",
+      "observed_date": "2026-12-15",
       "immutable_ref": "cfcf58aa1a6b0139c23336c7ea5c75f81a4b45cb",
       "release": "0.8.0",
       "normative": true
@@ -454,7 +462,7 @@
       "id": "S4",
       "uri": "https://github.com/oracle-samples/node-red-nodes/blob/cfcf58aa1a6b0139c23336c7ea5c75f81a4b45cb/docs/node-reference.md",
       "kind": "public-repository",
-      "observed_date": "2026-10-22",
+      "observed_date": "2026-12-15",
       "immutable_ref": "cfcf58aa1a6b0139c23336c7ea5c75f81a4b45cb",
       "release": "0.8.0",
       "normative": true
@@ -470,147 +478,147 @@
       "id": "N2",
       "uri": "https://nodered.org/docs/user-guide/messages",
       "kind": "public-documentation",
-      "observed_date": "2026-12-11",
+      "observed_date": "2026-12-15",
       "immutable_ref": null
     },
     {
       "id": "N4",
       "uri": "https://nodered.org/docs/user-guide/handling-errors",
       "kind": "public-documentation",
-      "observed_date": "2026-12-11",
+      "observed_date": "2026-12-15",
       "immutable_ref": null
     },
     {
       "id": "S1",
       "uri": "https://docs.oracle.com/en-us/iaas/Content/internet-of-things/ingress-iot-flow-runtime.htm",
       "kind": "public-documentation",
-      "observed_date": "2026-09-16",
+      "observed_date": "2026-12-15",
       "immutable_ref": null
     },
     {
       "id": "S2",
       "uri": "https://docs.oracle.com/en-us/iaas/Content/internet-of-things/flow-runtime-scenario-setup.htm",
       "kind": "public-documentation",
-      "observed_date": "2026-09-16",
+      "observed_date": "2026-12-15",
       "immutable_ref": null
     },
     {
       "id": "S10",
       "uri": "https://nodered.org/docs/user-guide/editor/workspace/import-export",
       "kind": "public-documentation",
-      "observed_date": "2026-09-16",
+      "observed_date": "2026-12-15",
       "immutable_ref": null
     },
     {
       "id": "C2",
       "uri": "https://docs.oracle.com/en-us/iaas/Content/internet-of-things/get-iot-flow-runtime-flows.htm",
       "kind": "public-documentation",
-      "observed_date": "2026-09-16",
+      "observed_date": "2026-12-15",
       "immutable_ref": null
     },
     {
       "id": "C3",
       "uri": "https://docs.oracle.com/en-us/iaas/Content/internet-of-things/update-iot-flow-runtime-flows.htm",
       "kind": "public-documentation",
-      "observed_date": "2026-09-16",
+      "observed_date": "2026-12-15",
       "immutable_ref": null
     },
     {
       "id": "C4",
       "uri": "https://docs.oracle.com/en-us/iaas/Content/internet-of-things/configure-iot-flow-runtime-network-access.htm",
       "kind": "public-documentation",
-      "observed_date": "2026-09-16",
+      "observed_date": "2026-12-15",
       "immutable_ref": null
     },
     {
       "id": "C5",
       "uri": "https://docs.oracle.com/en-us/iaas/Content/internet-of-things/configure-iot-flow-runtime-storage-access.htm",
       "kind": "public-documentation",
-      "observed_date": "2026-09-16",
+      "observed_date": "2026-12-15",
       "immutable_ref": null
     },
     {
       "id": "C6",
       "uri": "https://docs.oracle.com/en-us/iaas/Content/internet-of-things/configure-logs-flow-runtimes.htm",
       "kind": "public-documentation",
-      "observed_date": "2026-09-16",
+      "observed_date": "2026-12-15",
       "immutable_ref": null
     },
     {
       "id": "C7",
       "uri": "https://docs.oracle.com/en-us/iaas/Content/internet-of-things/metrics-reference.htm",
       "kind": "public-documentation",
-      "observed_date": "2026-09-16",
+      "observed_date": "2026-12-15",
       "immutable_ref": null
     },
     {
       "id": "C8",
       "uri": "https://docs.oracle.com/en-us/iaas/Content/internet-of-things/events.htm",
       "kind": "public-documentation",
-      "observed_date": "2026-09-16",
+      "observed_date": "2026-12-15",
       "immutable_ref": null
     },
     {
       "id": "C9",
       "uri": "https://docs.oracle.com/en-us/iaas/Content/Identity/policyreference/iot-policy-reference.htm",
       "kind": "public-documentation",
-      "observed_date": "2026-09-16",
+      "observed_date": "2026-12-15",
       "immutable_ref": null
     },
     {
       "id": "C11",
       "uri": "https://docs.oracle.com/en-us/iaas/Content/internet-of-things/ingest-batch-data-flow-runtime.htm",
       "kind": "public-documentation",
-      "observed_date": "2026-09-16",
+      "observed_date": "2026-12-15",
       "immutable_ref": null
     },
     {
       "id": "C12",
       "uri": "https://docs.oracle.com/en-us/iaas/Content/internet-of-things/egress-iot-flow-runtime.htm",
       "kind": "public-documentation",
-      "observed_date": "2026-09-16",
+      "observed_date": "2026-12-15",
       "immutable_ref": null
     },
     {
       "id": "C13",
       "uri": "https://docs.oracle.com/en-us/iaas/Content/internet-of-things/create-iot-flow-runtime.htm",
       "kind": "public-documentation",
-      "observed_date": "2026-09-16",
+      "observed_date": "2026-12-15",
       "immutable_ref": null
     },
     {
       "id": "C14",
       "uri": "https://docs.oracle.com/en-us/iaas/Content/internet-of-things/update-iot-flow-runtime.htm",
       "kind": "public-documentation",
-      "observed_date": "2026-09-16",
+      "observed_date": "2026-12-15",
       "immutable_ref": null
     },
     {
       "id": "C15",
       "uri": "https://docs.oracle.com/en-us/iaas/tools/oci-cli/latest/oci_cli_docs/cmdref/iot/flow-runtime/update-flows.html",
       "kind": "public-documentation",
-      "observed_date": "2026-09-16",
+      "observed_date": "2026-12-15",
       "immutable_ref": null
     },
     {
       "id": "C16",
       "uri": "https://docs.oracle.com/en-us/iaas/tools/oci-cli/latest/oci_cli_docs/cmdref/iot/flow-runtime/update.html",
       "kind": "public-documentation",
-      "observed_date": "2026-09-16",
+      "observed_date": "2026-12-15",
       "immutable_ref": null
     },
     {
       "id": "C17",
       "uri": "https://docs.oracle.com/en-us/iaas/Content/internet-of-things/iot-domain-database-schema.htm",
       "kind": "public-documentation",
-      "observed_date": "2026-09-16",
+      "observed_date": "2026-12-15",
       "immutable_ref": null
     },
     {
       "id": "N3",
       "uri": "https://nodered.org/docs/user-guide/context",
       "kind": "public-documentation",
-      "observed_date": "2026-12-11",
+      "observed_date": "2026-12-15",
       "immutable_ref": null
     },
     {
@@ -632,7 +640,7 @@
         "O5"
       ],
       "heading_or_fragment": "overview; create; update; Service Limits",
-      "observed_date": "2026-09-16",
+      "observed_date": "2026-12-15",
       "sensitivity_class": "mutable_service",
       "recheck_rule": "at implementation, promotion, and at least every 90 days"
     },
@@ -640,13 +648,13 @@
       "id": "FR-FLOWS-001",
       "owner": "ref-editor-collaboration",
       "source_ids": [
-        "O1",
+        "O3",
         "S10",
         "C2",
         "C3"
       ],
       "heading_or_fragment": "editor import destinations; backup and restore; get flows; update flows",
-      "observed_date": "2026-09-16",
+      "observed_date": "2026-12-15",
       "sensitivity_class": "mutable_service",
       "recheck_rule": "at implementation, promotion, at least every 90 days, and before executable replacement guidance"
     },
@@ -657,7 +665,7 @@
         "C15"
       ],
       "heading_or_fragment": "--if-match",
-      "observed_date": "2026-09-16",
+      "observed_date": "2026-12-15",
       "sensitivity_class": "mutable_service",
       "recheck_rule": "at implementation, promotion, at least every 90 days, and before command use"
     },
@@ -665,10 +673,11 @@
       "id": "FR-RESOURCE-CONCURRENCY-001",
       "owner": "ref-iam-network-storage",
       "source_ids": [
-        "C16"
+        "C16",
+        "C14"
       ],
       "heading_or_fragment": "resource update matching and stale precondition",
-      "observed_date": "2026-09-16",
+      "observed_date": "2026-12-15",
       "sensitivity_class": "mutable_service",
       "recheck_rule": "at implementation, promotion, at least every 90 days, and before resource update use"
     },
@@ -676,11 +685,11 @@
       "id": "FR-EDITOR-001",
       "owner": "ref-editor-collaboration",
       "source_ids": [
-        "O1",
+        "O3",
         "S10"
       ],
       "heading_or_fragment": "navigation; multiple users; Deploy; editor import destinations",
-      "observed_date": "2026-09-16",
+      "observed_date": "2026-12-15",
       "sensitivity_class": "mutable_service",
       "recheck_rule": "at implementation, promotion, and at least every 90 days"
     },
@@ -689,10 +698,11 @@
       "owner": "ref-managed-node-reference",
       "source_ids": [
         "O1",
-        "O7"
+        "O7",
+        "S4"
       ],
       "heading_or_fragment": "Oracle nodes and public package",
-      "observed_date": "2026-09-16",
+      "observed_date": "2026-12-15",
       "sensitivity_class": "target_specific",
       "recheck_rule": "recheck public sources at implementation, promotion, and at least every 90 days; inspect selected runtime, region, version, and permitted palette; pin a repository commit for normative package behavior"
     },
@@ -701,10 +711,11 @@
       "owner": "ref-iam-network-storage",
       "source_ids": [
         "C9",
-        "O1"
+        "O1",
+        "O3"
       ],
       "heading_or_fragment": "policies and OCI Config",
-      "observed_date": "2026-09-16",
+      "observed_date": "2026-12-15",
       "sensitivity_class": "mutable_service",
       "recheck_rule": "at implementation, promotion, at least every 90 days, and before live policy guidance"
     },
@@ -716,7 +727,7 @@
         "S2"
       ],
       "heading_or_fragment": "runtime network and scenario connectivity",
-      "observed_date": "2026-09-16",
+      "observed_date": "2026-12-15",
       "sensitivity_class": "target_specific",
       "recheck_rule": "recheck public sources at implementation, promotion, and at least every 90 days; inspect selected target VCN, subnet, NSGs, routes, and endpoint for every live use"
     },
@@ -725,10 +736,11 @@
       "owner": "ref-iam-network-storage",
       "source_ids": [
         "C5",
-        "O2"
+        "O2",
+        "O3"
       ],
       "heading_or_fragment": "File Storage and schema access",
-      "observed_date": "2026-09-16",
+      "observed_date": "2026-12-15",
       "sensitivity_class": "mutable_service",
       "recheck_rule": "at implementation, promotion, and at least every 90 days"
     },
@@ -740,7 +752,7 @@
         "S2"
       ],
       "heading_or_fragment": "live external-broker scenario and setup",
-      "observed_date": "2026-09-16",
+      "observed_date": "2026-12-15",
       "sensitivity_class": "scenario",
       "recheck_rule": "recheck public sources at implementation, promotion, and at least every 90 days, and whenever adapting the scenario"
     },
@@ -751,7 +763,7 @@
         "C11"
       ],
       "heading_or_fragment": "batch Object Storage scenario",
-      "observed_date": "2026-09-16",
+      "observed_date": "2026-12-15",
       "sensitivity_class": "target_specific",
       "recheck_rule": "recheck public sources at implementation, promotion, and at least every 90 days; inspect the target palette before live use"
     },
@@ -760,10 +772,11 @@
       "owner": "ref-monitoring-commands-notifications",
       "source_ids": [
         "C12",
-        "C17"
+        "C17",
+        "O1"
       ],
       "heading_or_fragment": "monitoring flow; RAW_COMMAND_DATA delivery statuses",
-      "observed_date": "2026-09-16",
+      "observed_date": "2026-12-15",
       "sensitivity_class": "target_specific",
       "recheck_rule": "recheck public sources at implementation, promotion, and at least every 90 days; inspect the target palette before live use"
     },
@@ -777,7 +790,7 @@
         "O6"
       ],
       "heading_or_fragment": "logs; metrics; events; troubleshooting",
-      "observed_date": "2026-09-16",
+      "observed_date": "2026-12-15",
       "sensitivity_class": "mutable_service",
       "recheck_rule": "at implementation, promotion, and at least every 90 days"
     },
@@ -791,7 +804,7 @@
         "N4"
       ],
       "heading_or_fragment": "delivery acknowledgement and error boundary",
-      "observed_date": "2026-09-16",
+      "observed_date": "2026-12-15",
       "sensitivity_class": "target_specific",
       "recheck_rule": "recheck public sources at implementation, promotion, and at least every 90 days; inspect the selected target node contract before live use"
     },
@@ -799,12 +812,14 @@
       "id": "FR-RECOVERY-001",
       "owner": "ref-delivery-recovery",
       "source_ids": [
-        "O1",
         "O2",
+        "O3",
+        "C2",
+        "C5",
         "N3"
       ],
       "heading_or_fragment": "backup, interruption, and persistence boundary",
-      "observed_date": "2026-09-16",
+      "observed_date": "2026-12-15",
       "sensitivity_class": "mutable_service",
       "recheck_rule": "at implementation, promotion, and at least every 90 days"
     },
@@ -819,7 +834,7 @@
         "C12"
       ],
       "heading_or_fragment": "layered diagnosis and operational evidence",
-      "observed_date": "2026-09-16",
+      "observed_date": "2026-12-15",
       "sensitivity_class": "target_specific",
       "recheck_rule": "recheck public sources at implementation, promotion, and at least every 90 days; inspect the selected target runtime for live use"
     },
@@ -834,7 +849,7 @@
         "C8"
       ],
       "heading_or_fragment": "configuration and effective operational evidence",
-      "observed_date": "2026-09-16",
+      "observed_date": "2026-12-15",
       "sensitivity_class": "target_specific",
       "recheck_rule": "recheck public sources at implementation, promotion, and at least every 90 days; inspect effective target state for every live use"
     },
@@ -845,7 +860,7 @@
         "O1"
       ],
       "heading_or_fragment": "database and transaction roles",
-      "observed_date": "2026-09-16",
+      "observed_date": "2026-12-15",
       "sensitivity_class": "target_specific",
       "recheck_rule": "recheck public sources at implementation, promotion, and at least every 90 days; inspect the selected target palette and database contract before live use"
     },
@@ -857,7 +872,7 @@
         "S4"
       ],
       "heading_or_fragment": "OCI Config, telemetry, subscribe, and command roles",
-      "observed_date": "2026-09-16",
+      "observed_date": "2026-12-15",
       "sensitivity_class": "target_specific",
       "recheck_rule": "recheck public sources at implementation, promotion, and at least every 90 days; inspect the selected target palette, version, and auth policy for every live use"
     },
@@ -866,10 +881,11 @@
       "owner": "ref-managed-node-reference",
       "source_ids": [
         "C11",
-        "C12"
+        "C12",
+        "O1"
       ],
       "heading_or_fragment": "Object Storage and Notifications scenario roles",
-      "observed_date": "2026-09-16",
+      "observed_date": "2026-12-15",
       "sensitivity_class": "target_specific",
       "recheck_rule": "recheck public sources at implementation, promotion, and at least every 90 days; inspect the scenario and target palette before live use"
     },
@@ -882,7 +898,7 @@
         "S4"
       ],
       "heading_or_fragment": "managed and sample device MQTT versus OCI signer configuration",
-      "observed_date": "2026-09-16",
+      "observed_date": "2026-12-15",
       "sensitivity_class": "target_specific",
       "recheck_rule": "recheck public sources at implementation, promotion, and at least every 90 days; inspect the selected runtime, version, and palette before live use"
     },
@@ -915,10 +931,11 @@
       "owner": "ref-optional-oci-node-contracts",
       "source_ids": [
         "C11",
-        "C12"
+        "C12",
+        "O1"
       ],
       "heading_or_fragment": "Object Storage download and Notifications publication scenario node boundaries",
-      "observed_date": "2026-09-16",
+      "observed_date": "2026-12-15",
       "sensitivity_class": "scenario",
       "recheck_rule": "recheck public sources at implementation, promotion, and at least every 90 days; inspect the selected target palette before live use"
     },

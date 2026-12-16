@@ -47,13 +47,16 @@ const forbiddenMaterialPatterns = [
 ];
 
 const machinePath = /(?:\/Users\/[^/\s]+|\/home\/[^/\s]+|[A-Za-z]:\\Users\\[^\\\s]+|~\/)/;
-const scanBytes = (bytes, name) => {
+// A failed string assertion retains the entire input in AssertionError.actual.
+const scanBytes = (bytes, relativeName) => {
+  const name = /^[A-Za-z0-9._/-]+$/.test(relativeName.split(sep).join("/"))
+    ? relativeName.split(sep).join("/") : "package file";
   assert.equal(bytes.includes(Buffer.from([0xef, 0xbf, 0xbd])), false, `${name} contains a Unicode replacement character`);
   const latin1 = bytes.toString("latin1");
-  assert.doesNotMatch(latin1, machinePath, `${name} contains a machine-specific path`);
-  assert.doesNotMatch(latin1, projectResidue, `${name} contains project-only history or names`);
+  assert.equal(machinePath.test(latin1), false, `${name} contains a machine-specific path`);
+  assert.equal(projectResidue.test(latin1), false, `${name} contains project-only history or names`);
   for (const pattern of forbiddenMaterialPatterns) {
-    assert.doesNotMatch(latin1, pattern, `${name} contains forbidden live or secret material: ${pattern}`);
+    assert.equal(pattern.test(latin1), false, `${name} contains forbidden live or secret material`);
   }
 };
 
@@ -127,7 +130,7 @@ for (const path of files) {
     assert.fail(`${name} is not valid UTF-8 text`);
   }
   assert.equal(value.includes("\uFFFD"), false, `${name} contains a Unicode replacement character`);
-  assert.doesNotMatch(value, machinePath, `${name} contains a machine-specific path`);
+  assert.equal(machinePath.test(value), false, "package file contains a machine-specific path");
   texts.set(path, value);
 }
 
@@ -140,7 +143,7 @@ for (const path of files) {
 const executableIntegrity = new Map([
   ["scripts/verify-runtime.mjs", "8bd536dcb70270c2b14af98ba7414f19c8d19d377581fde7d3a2ceac7d7bb42c"],
   ["scripts/verify-workflows.mjs", "1f7099fc8af883f6468c25ae2e2035278efd30759b848269dcd3be7d414765d8"],
-  ["scripts/verify-node-capabilities.mjs", "6d48f53ce0fcd8f4b69526167699b6a5c0ad1d727641451a5b7a72f4f856f990"],
+  ["scripts/verify-node-capabilities.mjs", "ddaf6e327e01d1a96b0cc8db45e9d481d401ab924da44fbc8da39d7940f89b60"],
   ["assets/node-red/oci-iot-ingress-core.json", "fe51bd106564a35829bd4691c31f79c432189122f2c688b875ce080e82e773b4"]
 ]);
 for (const [name, expectedSha256] of executableIntegrity) {
@@ -465,7 +468,7 @@ for (const [sourcePath, value] of texts) {
 
 const combinedText = [...texts.values()].join("\n");
 for (const pattern of forbiddenMaterialPatterns) {
-  assert.equal(pattern.test(combinedText), false, `package contains forbidden live or secret material: ${pattern}`);
+  assert.equal(pattern.test(combinedText), false, "package contains forbidden live or secret material");
 }
 
 const flow = JSON.parse(await readFile(resolve(packageRoot, "assets/node-red/oci-iot-ingress-core.json"), "utf8"));

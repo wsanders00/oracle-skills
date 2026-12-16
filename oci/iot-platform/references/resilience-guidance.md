@@ -16,7 +16,7 @@ credentials.
 
 - Read before changing. Capture current resource state before create, update, delete, publish, or command operations.
 - Prefer `ACTIVE` resources unless the user is explicitly auditing deleted or historical resources.
-- Bound list operations. Use `--limit`, targeted filters, and follow-up pages before using `--all` in a large domain.
+- Bound list operations with targeted filters and explicit page budgets. Use `--limit` for item counts only.
 - Verify every mutation with a fresh read. For asynchronous operations, also inspect the work request.
 - Keep public examples tenant-neutral. Do not introduce internal profiles, private network access patterns, schemas, or private tooling.
 
@@ -39,23 +39,24 @@ MCP is optional. Use an OCI IoT MCP server only when it is already available in 
 
 ## Bounded Pagination
 
-For first-pass discovery, avoid unbounded domain-wide reads:
+Read one service page at a time. Keep `--limit` and `--all` out of the command
+and CLI defaults. An item limit can cause the CLI to fetch multiple pages
+before returning, hiding empty pages and repeated tokens from the caller.
 
 ```bash
 oci "${OCI_CLI_GLOBAL_ARGS[@]}" iot --region <oci_region> digital-twin-instance list \
   --iot-domain-id <iot_domain_ocid> \
   --lifecycle-state ACTIVE \
-  --limit 100 \
   --output json
 ```
 
-For a complete scan, follow each new next-page token within the page limit,
+For a complete scan, pass each new `opc-next-page` token to `--page` within the budget,
 including after an empty page. Count empty pages toward that limit. A successful
 read without a next token completes the scan. If a read fails, a token repeats,
 or the limit is reached with a token remaining, report partial results and the
 reason for stopping.
 
-For operator summaries, use targeted filters first:
+For an operator summary capped at 100 items, use targeted filters first. This may fetch several pages.
 
 ```bash
 oci "${OCI_CLI_GLOBAL_ARGS[@]}" iot --region <oci_region> digital-twin-instance list \
@@ -230,10 +231,12 @@ For teardown or rollback:
 
 A filtered-list miss is insufficient. Transitional states, failed requests and
 ambiguous authorization/not-found responses leave cleanup unresolved and dependent
-teardown waiting. For example, if an active-instance list is empty but the exact
-instance GET returns `DELETING`, keep its adapter and model. The accepted delete
-has not yet established a terminal resource outcome. Wait for the applicable work
-request to succeed and confirm the exact target's deleted/gone outcome.
+teardown waiting.
+
+Worked case: the active instance list is empty, but GET for the exact target
+OCID still returns `ACTIVE`. Keep its adapter and model. Cleanup is unresolved
+until the applicable work request succeeds and the exact read confirms a
+documented deleted or gone outcome.
 
 Never recommend broad deletion from a name match alone. Read the resource by OCID, confirm dependencies, and ask for explicit approval before destructive operations.
 

@@ -71,12 +71,15 @@ def guard(event, args):
             raise RuntimeError("read outside selected inputs forbidden")
 sys.addaudithook(guard)
 sys.argv = [str(helper)] + policy["arguments"]
-if policy["enum_test_limits"] is not None:
+if policy["enum_test_limits"] is not None or policy["catalog_limit"] is not None:
     # Keep the production CLI and audit guard, with small in-process budgets.
     main = runpy.run_path(str(helper))["main"]
-    visits, size = policy["enum_test_limits"]
-    main.__globals__["MAX_VISITS"] = visits
-    main.__globals__["MAX_EXPANDED_ENUM_BYTES"] = size
+    if policy["enum_test_limits"] is not None:
+        visits, size = policy["enum_test_limits"]
+        main.__globals__["MAX_VISITS"] = visits
+        main.__globals__["MAX_EXPANDED_ENUM_BYTES"] = size
+    if policy["catalog_limit"] is not None:
+        main.__globals__["MAX_CATALOG_BYTES"] = policy["catalog_limit"]
     sys.exit(main())
 runpy.run_path(str(helper), run_name="__main__")
 ''', encoding="utf-8")
@@ -98,10 +101,11 @@ runpy.run_path(str(helper), run_name="__main__")
         helper.write_bytes(HELPER.read_bytes())
         return helper
 
-    def run_index(self, inputs, *options, outputs=(), helper=HELPER, enum_test_limits=None):
+    def run_index(self, inputs, *options, outputs=(), helper=HELPER, enum_test_limits=None,
+                  catalog_limit=None):
         policy = {"helper": str(helper), "inputs": [str(path) for path in inputs],
                   "outputs": [str(path) for path in outputs],
-                  "enum_test_limits": enum_test_limits,
+                  "enum_test_limits": enum_test_limits, "catalog_limit": catalog_limit,
                   "libraries": [str(Path(os.__file__).resolve().parent), sys.prefix, sys.base_prefix],
                   "arguments": [str(path) for path in inputs] + list(options)}
         env = {"PATH": "/usr/bin:/bin", "LC_ALL": "C", "LANG": "C", "TZ": "UTC",
@@ -410,6 +414,64 @@ runpy.run_path(str(helper), run_name="__main__")
                 self.assertEqual([item["code"] for item in partial["issues"]], [issue])
                 self.assertEqual([row["name"] for row in partial["records"]], ["first"])
                 self.assertEqual(partial["records"][0]["schema"]["values"], members)
+
+    def test_catalog_limit_counts_escaped_reused_fields_and_private_output(self):
+        field = 'é"\\' * 80
+        schema = {"@id": READING, "@type": "Object",
+                  "fields": [{"name": field, "schema": "double"}]}
+        source = self.export("object.json", interface(contents=[
+            telemetry("first", READING), telemetry("second", READING)], schemas=[schema]))
+        ordinary = self.catalog(self.run_index([source]))
+        entries = [ordinary["filters"], *ordinary["sources"], *ordinary["records"]]
+        limit = 1024 + sum(1 + len(json.dumps(item, ensure_ascii=True, separators=(",", ":")))
+                           for item in entries)
+        full = self.run_index([source], catalog_limit=limit)
+        self.assertEqual(self.catalog(full)["records"], ordinary["records"])
+        self.assertEqual(len(ordinary["records"]), 2)
+        self.assertLessEqual(len(full.stdout.encode()), limit)
+        output = self.root / "bounded.json"
+        partial = self.run_index([source], "--output", str(output), outputs=[output], catalog_limit=limit - 1)
+        self.assertEqual((partial.returncode, partial.stdout, partial.stderr), (2, "", ""))
+        self.assertEqual(stat.S_IMODE(output.stat().st_mode), 0o600)
+        self.assertLessEqual(output.stat().st_size, limit - 1)
+        out = json.loads(output.read_bytes())
+        self.assertEqual(out["records"], ordinary["records"][:1])
+        self.assertEqual(out["records"][0]["schema"]["fields"][0]["name"], field)
+        self.assertEqual(out["coverage"]["matches"], 1)
+        self.assertTrue(out["coverage"]["truncated"])
+        self.assertEqual(out["issues"], [{"code": "catalog_byte_limit_exceeded"}])
+
+    def test_no_room_for_duplicate_or_conflict_diagnostic(self):
+        for second_schema in ("double", "string"):
+            with self.subTest(second_schema=second_schema):
+                # Size the budget for the source, filters and just the first
+                # record. A conflicting definition must still remove it.
+                first = self.catalog(self.run_index([self.export("repeat.json", interface())]))
+                source = self.export("repeat.json", interface(contents=[
+                    telemetry(), telemetry(schema=second_schema)]))
+                first["sources"][0]["bytes"] = source.stat().st_size
+                items = [first["filters"], first["sources"][0], first["records"][0]]
+                limit = 1024 + sum(1 + len(json.dumps(item, ensure_ascii=True, separators=(",", ":")))
+                                   for item in items)
+                partial = self.catalog(self.run_index([source], catalog_limit=limit), 2)
+                self.assertEqual(partial["issues"], [{"code": "catalog_byte_limit_exceeded"}])
+                self.assertEqual(partial["records"], first["records"] if second_schema == "double" else [])
+
+    def test_catalog_limit_bounds_diagnostics_and_filters(self):
+        source = self.export("bad.json", [None] * 200)
+        for options in ([], ["--name", "é" * 300]):
+            with self.subTest(options=bool(options)):
+                result = self.run_index([source], *options, catalog_limit=2048)
+                self.assertLessEqual(len(result.stdout.encode()), 2048)
+                out = self.catalog(result, 2)
+                self.assertTrue(out["coverage"]["truncated"])
+                self.assertEqual(out["issues"][-1]["code"], "catalog_byte_limit_exceeded")
+                self.assertEqual(out["coverage"]["errors"], len(out["issues"]))
+                if options:
+                    self.assertEqual(out["filters"], {})
+                else:
+                    self.assertGreater(len(out["issues"]), 1)
+                    self.assertLess(len(out["issues"]), 200)
 
     def test_conflicting_named_schemas_do_not_resolve_arbitrarily(self):
         first = interface(SENSOR, [telemetry("reading", READING)], schemas=[{

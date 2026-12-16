@@ -5,15 +5,15 @@
   "description": "Deterministic offline contracts for device MQTT, managed OCI IoT roles, official Object Storage/Notifications scenario boundaries, and compatibility-gated OCI extensions. No broker, device, OCI, ORDS, database, queue, notification, or logging call is made.",
   "sourceClaimId": "FR-IOT-TRANSPORT-001",
   "sourceEvidence": [
-    {"sourceId": "O1", "role": "managed Flow Runtime OCI IoT role inventory", "observed": "2026-09-16", "immutableRef": null},
+    {"sourceId": "O1", "role": "managed Flow Runtime OCI IoT role inventory", "observed": "2026-12-15", "immutableRef": null},
     {"sourceId": "O7", "role": "Oracle sample node package release 0.8.0", "observed": "2026-10-22", "immutableRef": "cfcf58aa1a6b0139c23336c7ea5c75f81a4b45cb"},
     {"sourceId": "S4", "role": "Oracle sample node reference at release 0.8.0", "observed": "2026-10-22", "immutableRef": "cfcf58aa1a6b0139c23336c7ea5c75f81a4b45cb"},
-    {"sourceId": "C11", "role": "official batch Object Storage scenario", "observed": "2026-09-16", "immutableRef": null},
-    {"sourceId": "C12", "role": "official monitoring, command, and Notifications scenario", "observed": "2026-09-16", "immutableRef": null},
-    {"sourceId": "C6", "role": "Flow Runtime system logging configuration boundary", "observed": "2026-09-16", "immutableRef": null},
+    {"sourceId": "C11", "role": "official batch Object Storage scenario", "observed": "2026-12-15", "immutableRef": null},
+    {"sourceId": "C12", "role": "official monitoring, command, and Notifications scenario", "observed": "2026-12-15", "immutableRef": null},
+    {"sourceId": "C6", "role": "Flow Runtime system logging configuration boundary", "observed": "2026-12-15", "immutableRef": null},
     {"sourceId": "M1", "role": "MQTT QoS, wildcard, session, and acknowledgement semantics", "observed": "2026-09-11", "immutableRef": null},
-    {"sourceId": "N2", "role": "Node-RED message and payload conventions", "observed": "2026-09-11", "immutableRef": null},
-    {"sourceId": "N4", "role": "Node-RED Catch/error routing conventions", "observed": "2026-09-11", "immutableRef": null}
+    {"sourceId": "N2", "role": "Node-RED message and payload conventions", "observed": "2026-12-15", "immutableRef": null},
+    {"sourceId": "N4", "role": "Node-RED Catch/error routing conventions", "observed": "2026-12-15", "immutableRef": null}
   ],
   "claimOwners": [
     "FR-IOT-TRANSPORT-001",
@@ -117,12 +117,13 @@
     },
     "objectStorage": {
       "classification": "official-scenario",
-      "sourceIds": ["C11"],
-      "selection": ["download", "upload"],
+      "sourceIds": ["C11", "O1"],
+      "selection": ["download"],
+      "separateManagedOperation": "upload",
       "downloadInputs": ["namespace", "bucket", "objectName"],
       "uploadInputs": ["namespace", "bucket", "objectName", "filePathOrContent"],
-      "downloadOutput": "Buffer plus selected metadata",
-      "encoding": "explicit before text/CSV parsing",
+      "downloadOutput": "text",
+      "encoding": "utf-8",
       "indexRule": "advance only after download success",
       "acceptanceBoundary": "Object Storage acceptance is not device-host publication"
     },
@@ -460,8 +461,8 @@
       "caseId": "object-storage-download-advances-after-success",
       "family": "object-storage",
       "sourceIds": ["C11"],
-      "input": {"operation": "download", "namespace": "fixture-namespace", "bucket": "fixture-bucket", "objectName": "iot-data-1.csv", "initialIndex": 1, "download": "success", "bytes": "synthetic-csv-bytes", "encoding": "utf-8", "metadata": {"etag": "fixture-etag-1"}},
-      "expected": {"classification": "official-scenario", "download": "success", "index": 2, "outputType": "Buffer", "textEncoding": "utf-8", "metadataPreserved": ["objectName", "etag"], "acceptance": "object-storage-only", "deviceHostPublication": "unknown"}
+      "input": {"operation": "download", "namespace": "fixture-namespace", "bucket": "fixture-bucket", "objectName": "iot-data-1.csv", "initialIndex": 1, "download": "success", "downloadOutput": "text", "encoding": "utf-8", "payload": "synthetic,csv"},
+      "expected": {"classification": "official-scenario", "download": "success", "index": 2, "outputType": "text", "textEncoding": "utf-8", "acceptance": "object-storage-only", "deviceHostPublication": "unknown"}
     },
     {
       "caseId": "object-storage-download-failure-keeps-index",
@@ -473,9 +474,9 @@
     {
       "caseId": "object-storage-upload-is-not-device-publication",
       "family": "object-storage",
-      "sourceIds": ["C11"],
+      "sourceIds": ["O1"],
       "input": {"operation": "upload", "namespace": "fixture-namespace", "bucket": "fixture-bucket", "objectName": "fixture-output.csv", "content": "synthetic-text", "encoding": "utf-8", "upload": "accepted"},
-      "expected": {"classification": "official-scenario", "upload": "accepted", "acceptance": "object-storage-only", "deviceHostPublication": "not-proven"}
+      "expected": {"classification": "managed-documented", "upload": "accepted", "acceptance": "object-storage-only", "deviceHostPublication": "not-proven"}
     },
     {
       "caseId": "notifications-publish-accepted-not-delivered",

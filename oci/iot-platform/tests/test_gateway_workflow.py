@@ -63,7 +63,7 @@ if operation == 'list':
     entry = f[key][index]
     filters = ['--display-name', 'line-gateway-adapter'] if key == 'adapters' else ['--connectivity-type', 'GATEWAY']
     paging = ['--page', entry['requested']] if entry['requested'] else []
-    expected = base + [kind, 'list', '--iot-domain-id', 'domain1'] + filters + ['--limit', '100'] + paging + ['--output', 'json']
+    expected = base + [kind, 'list', '--iot-domain-id', 'domain1'] + filters + paging + ['--output', 'json']
 else:
     assert operation == 'get-content' and kind == 'digital-twin-instance', args
     expected = base + [kind, operation, '--digital-twin-instance-id', f['expected_twin'], '--should-include-metadata', 'true', '--output', 'json']
@@ -93,7 +93,7 @@ sys.exit(entry.get('exit', 0))
         self.record = {'sample': {'temperatureC': 0, 'observedAt': TIME},
                        '_metadata': {'timeLastHeard': '2026-04-22T14:00:00Z'}}
 
-    def run_recipe(self, adapters=None, gateways=None, content=None, known=False):
+    def run_recipe(self, adapters=None, gateways=None, content=None, known=False, budgets=(3, 3)):
         status_file = self.root / 'caller-status'
         if status_file.exists():
             status_file.unlink()
@@ -107,7 +107,7 @@ sys.exit(entry.get('exit', 0))
         self.assertIsNotNone(match, 'documented entry point is required')
         code = match[1].replace('<digital_twin_instance_ocid>', 'gateway1')
         # Choose small finite budgets at the public interface, without editing functions.
-        code = code.replace('sample.observedAt 10 10', 'sample.observedAt 3 3')
+        code = code.replace('sample.observedAt 10 10', 'sample.observedAt %d %d' % budgets)
         preamble = 'OCI_CLI_GLOBAL_ARGS=(--auth instance_principal)\nOCI_REGION=us-test-1\nIOT_DOMAIN_ID=domain1\n'
         # A status file proves control returned to the interactive caller.
         tail = '\nstatus=$?\nprintf "%s" "$status" > caller-status\nexit "$status"\n'
@@ -178,6 +178,17 @@ sys.exit(entry.get('exit', 0))
         self.assert_stopped(self.run_recipe(gateways=[page([gateway(), gateway('gateway2')])]))
         self.assertEqual(self.summaries[-1]['distinct_ids'], ['gateway1', 'gateway2'])
 
+    def test_one_empty_page_exhausts_only_the_selected_budget(self):
+        for kind, budgets, calls in [('adapters', (1, 3), 1), ('gateways', (3, 1), 2)]:
+            with self.subTest(kind=kind):
+                self.calls.unlink(missing_ok=True)
+                rows = [adapter()] if kind == 'adapters' else [gateway()]
+                entries = [page([], 'next'), page(rows, requested='next')]
+                self.assert_stopped(self.run_recipe(budgets=budgets, **{kind: entries}))
+                self.assertEqual(len(self.commands), calls)
+                last = self.summaries[-1]
+                self.assertEqual((last['pages'], last['inspected'], last['reason']), (1, 0, 'budget'))
+
     def test_incomplete_scans_never_proceed_even_with_a_match(self):
         scenarios = [([page([], 'again'), page([adapter()], 'again', 'again')], 'repeated_token'),
                      ([page([adapter()], exit_code=1)], 'read_failed'),
@@ -197,6 +208,8 @@ sys.exit(entry.get('exit', 0))
                         entries_for_kind = entries
                     self.assert_stopped(self.run_recipe(**{kind: entries_for_kind}))
                     self.assertEqual(self.summaries[-1]['reason'], reason)
+                    self.assertEqual(self.summaries[-1]['pages'], len(entries))
+                    self.assertEqual(len(self.commands), len(entries) + (kind == 'gateways'))
 
     def test_complete_no_match_stops(self):
         self.assert_stopped(self.run_recipe(gateways=[page([gateway('decoy', 'other')])]), 1)
@@ -278,8 +291,15 @@ sys.exit(entry.get('exit', 0))
         self.assertIn('The forwarding gateway for this report is unknown.', forwarding)
         for filename in ('cli-workflows.md', 'resilience-guidance.md'):
             cleanup = (ROOT / 'references' / filename).read_text().split('## Cleanup Ordering')[1].split('## ')[0]
-            for phrase in ('exact target', 'work request', 'successful terminal state', 'DELETED', 'DELETING', 'unresolved'):
+            cleanup = ' '.join(cleanup.split())
+            for phrase in ('exact target', 'work request', 'successful terminal state', 'DELETED', 'unresolved'):
                 self.assertIn(phrase, cleanup)
+            example = cleanup.split('Worked case:')[1]
+            self.assertIn('active instance list is empty', example)
+            self.assertIn('exact target OCID still returns `ACTIVE`', example)
+            self.assertIn('Keep its adapter and model', example)
+            self.assertIn('until the applicable work request succeeds', example)
+            self.assertIn('exact read confirms a documented deleted or gone outcome', example)
 
 
 if __name__ == '__main__':

@@ -14,7 +14,7 @@ Keep transport and transformation stages distinct:
 
 ```text
 Inject or scheduler -> prepare object name -> Object Storage download
-  -> advance index -> Buffer-to-UTF-8 -> CSV rows -> transform row -> MQTT-OUT
+  -> advance index -> CSV rows -> transform row -> MQTT-OUT
 ```
 
 The object index is state and is one-based. Compute exactly
@@ -31,16 +31,16 @@ Oracle's scenario uses sequential names such as `iot-data-<counter>.csv`
 (starting at counter `1`) and a CSV contract with `deviceType`, `externalId`,
 `time`, device metrics, and `mode`. The documented integer `time` values are
 Unix epoch microseconds. Keep the microsecond remainder when converting the
-integer to UTC. The Object Storage node returns a Buffer;
-the scenario converts it to UTF-8 text before the CSV node. The compact fixture
+integer to UTC. In the scenario, set Download output to **Text** and
+Encoding to **UTF-8**. Pass the downloaded text through the index increment
+to CSV without decoding it again. The compact fixture
 uses `externalKey` and `timestamp` as sanitized aliases so its expected rows
 stay readable; an implementation must map the selected scenario's `externalId`
 and `time` fields deliberately rather than assuming aliases.
 
-The portable fixture uses a fake download map and a base64 representation of
-the returned bytes. Decode with the equivalent of `Buffer` to UTF-8 before CSV
-parsing; do not parse a byte representation as if it were already text. It
-accepts these illustrative columns:
+The portable fixture separately exercises binary input. Its fake download
+map stores base64-encoded bytes. Decode those bytes once to UTF-8 before
+CSV parsing. The fixture accepts these illustrative columns:
 
 ```text
 deviceType,externalKey,timestamp,temperature,humidity

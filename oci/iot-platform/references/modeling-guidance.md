@@ -184,7 +184,16 @@ visit each time its schema is expanded. Across the catalog, expanded members
 also share an 8 MiB allowance measured as compact ASCII-escaped JSON for their
 `name` and `value` objects. If either allowance runs out, the catalog returns
 completed records, marks coverage truncated and exits with status 2.
-Limits produce issues/partial coverage rather than a complete-catalog claim.
+The complete output is limited to 16 MiB of compact ASCII-escaped JSON. The
+index reserves 1 KiB for framing, coverage counters, a limit notice and the
+final newline. It counts filters, sources, diagnostics and each retained
+record, including repeated field names and component paths, plus one byte
+each for a possible comma. An identical duplicate costs only its diagnostic.
+Filtering or removing a conflicting entry does not refund space. If the next
+item would exceed the budget, indexing stops with `catalog_byte_limit_exceeded`,
+truncated coverage and exit 2. The result retains completed, unambiguous entries.
+If even the filters cannot fit, the filters object is empty. Both stdout and
+private file output use the same limit.
 No directory scans or reference-driven file/URL reads occur; input symlinks are
 rejected. Split explicitly selected exports if these limits are reached.
 

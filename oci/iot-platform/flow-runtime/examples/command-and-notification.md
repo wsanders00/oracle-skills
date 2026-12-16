@@ -14,13 +14,17 @@ fake NORMALIZED_DATA dequeue -> identity/threshold filter -> fake send command
 Select `NORMALIZED_DATA`, require a subscriber identity and configured target
 twin, validate the record's twin/device/external-key fields, and filter the
 target digital-twin identity before evaluating a threshold. Preserve the input
-`recordId` separately as `sourceRecordId`. The Send Command stage returns a
+`recordId` separately as `sourceRecordId`. The fake Send Command stage returns a
 distinct `rawCommandDataRecordId`; the status stage obtains `DELIVERY_STATUS`
 from SQL, binding it as SQL variable `recordId` from the message property
 `rawCommandDataRecordId` in `RAW_COMMAND_DATA.ID = :recordId`. Do not fabricate
 an accepted or rejected status in the send response. Carry both IDs through
 every status and notification result, and treat a missing command ID or
 mismatched SQL row ID as `bad-response`.
+
+See the [monitoring guide](../references/monitoring-commands-notifications.md) for
+command ID mapping and the additional response evidence needed to confirm a
+Boiler reset. This example models delivery status only.
 
 The SQL statuses `ACCEPTED`, `PREPARED`, `SENT`, `PENDING`, and `RESPONDED`
 remain non-final and poll at most the configured count and before the deadline.

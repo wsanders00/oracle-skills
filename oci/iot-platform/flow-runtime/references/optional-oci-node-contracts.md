@@ -37,7 +37,7 @@ are the source-owned records.
 | `oci-log-analytics` | `log analytics` | `oci-config` | OCI Log Analytics `uploadLogEventsFile` | `oci-nodes/nodes/oci-log-analytics.html:130-147`; `oci-nodes/nodes/oci-log-analytics.js:43-96, 98-209` |
 
 The official Flow Runtime scenarios still own workflow roles: `C11` uses an
-Object Storage batch download/upload role and `C12` uses a Notifications
+Object Storage batch download as UTF-8 text and `C12` uses a Notifications
 publication role. Those scenario records do not establish these exact package
 types. Conversely, package registration does not establish a managed palette.
 Keep both records visible.
