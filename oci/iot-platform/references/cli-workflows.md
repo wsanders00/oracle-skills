@@ -611,7 +611,9 @@ openssl req -in synthetic.csr -noout -text -verify
 ```
 <!-- /CSR-SYNTHETIC -->
 
-After publishing, verify the twin content again. For basic validation, `digital-twin-instance get-content` with metadata is enough to prove the publish updated the twin:
+After the publish attempt, read current content for the twin that the adapter maps
+the sample to. The template prints the attempted sample time to stderr just before
+sending. Compare it with the returned observation time for the mapped property.
 
 ```bash
 oci "${OCI_CLI_GLOBAL_ARGS[@]}" iot --region <oci_region> digital-twin-instance get-content \
@@ -619,6 +621,15 @@ oci "${OCI_CLI_GLOBAL_ARGS[@]}" iot --region <oci_region> digital-twin-instance 
   --should-include-metadata true \
   --output json
 ```
+
+With the bundled adapter, look for `temperature = 23.5` observed at the exact
+instant sent in `time`. Attribute the update to this attempt only if that pair
+distinguishes it from other samples on the same twin. For example, a read of
+`23.5` with an older observation time leaves ingestion unconfirmed. The same
+applies if the property has no observation time or another publisher could
+have sent the same pair. Query time and twin-level last-heard time cannot
+supply the missing evidence. An inconclusive read after a timeout is also
+unconfirmed and does not justify an automatic resend.
 
 If content did not update, check adapter endpoint path, payload content type, timestamp mapping, and auth mode. Rejected-data, snapshot, historized, or ORDS/Data API checks are optional advanced evidence paths and require separate Data API or `OCI_IOT_ORDS_*` credentials.
 

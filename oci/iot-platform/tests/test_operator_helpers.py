@@ -806,6 +806,9 @@ print("2026-10-01T12:34:56")
                 call = next((item for item in reversed(self._calls()) if item["command"] == "curl"), {})
                 self._assert_condition(result.returncode == expected, f"publish_http_{label}_exit")
                 self._assert_condition("--fail-with-body" in call.get("args", []), f"publish_http_{label}_curl_fail_flag")
+                args = call["args"]
+                sample = json.loads(args[args.index("-d") + 1])
+                self.assertEqual(result.stderr.strip(), f"Attempted sample time: {sample['time']}")
                 if int(status) >= 400:
                     self.assertIn("synthetic HTTP error body", result.stdout)
 

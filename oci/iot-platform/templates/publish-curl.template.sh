@@ -63,6 +63,7 @@ if (( BASH_REMATCH[1] < 7 || (BASH_REMATCH[1] == 7 && BASH_REMATCH[2] < 76) )); 
   exit 2
 fi
 BASIC_AUTH="$(printf '%s' "${DEVICE_USER}:${DEVICE_SECRET}" | base64 | tr -d '\r\n')"
+printf 'Attempted sample time: %s\n' "$TS" >&2
 # -q must be first: ignore curlrc settings (including trace and redirects).
 # Header input is stdin; neither plaintext nor encoded credentials enter argv.
 printf 'Authorization: Basic %s\n' "$BASIC_AUTH" | \
