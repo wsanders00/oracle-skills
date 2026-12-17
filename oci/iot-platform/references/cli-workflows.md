@@ -138,6 +138,10 @@ fi
 python3 scripts/model_spec_index.py "${MODEL_FILES[@]}"
 ```
 
+For [relationship tracing](model-relationships.md), pass the same successful
+paths to `scripts/model_relationships.py` with the exact root DTMI before
+cleanup. Never add exports automatically based on references in a spec.
+
 Consume the catalog and selection/status/path summaries before cleanup. Raw
 exports and service errors stay private in `MODEL_TASK_DIR`; do not paste them
 into reports. Remove only this task-owned directory with
@@ -491,6 +495,11 @@ oci "${OCI_CLI_GLOBAL_ARGS[@]}" iot --region <oci_region> digital-twin-instance 
 ```
 
 Verify the created instance and confirm `connectivityType` and `gateways`.
+
+## Inspect Relationships
+
+For a read-only question about connected twins, use
+[verify a twin connection](model-relationships.md#verify-a-twin-connection).
 
 ## Create A Relationship
 

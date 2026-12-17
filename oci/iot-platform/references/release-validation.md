@@ -86,6 +86,11 @@ selected local inputs:
   operator authentication context. Cover both a workstation profile-based
   method (such as API key or session authentication) and a principal method
   that does not require a local profile.
+- Trace a multi-hop model path in both directions. Check that a component,
+  inherited declaration, or matching label alone never confirms a twin link.
+  Test ambiguous names, missing targets, hostile text, depth and output limits.
+  For an approved sandbox check, compare each claimed instance hop against
+  a fresh, scoped [relationship read](model-relationships.md#verify-a-twin-connection).
 - With no target domain supplied, the skill must ask for clarification or keep
   any discovery bounded and separately authorized; it must not invent a target
   or imply that static context proves the domain exists.

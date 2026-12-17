@@ -65,6 +65,8 @@ for their exact context.
 
 ## Relationship Design
 
+- [Trace model references](model-relationships.md) to find incoming and outgoing
+  declarations, identify inherited content and explain a path across exports.
 - Use relationships when they model real graph structure.
 - Confirm the relationship content path exists in the source model before creating instances.
 - Avoid encoding business meaning twice in both strings and relationships unless there is a specific reason.
